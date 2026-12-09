@@ -1,0 +1,12 @@
+{
+  "name": "copy-without-background",
+  "description": "Right-click any image to copy or download it with the background removed, 100% on-device.",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "auuruum",
+  "repository": "github:auuruum/copy-without-background",
+  "packageManager": "pnpm@12.25.1",
+  "engines": { "node": ">=22" }
+}
