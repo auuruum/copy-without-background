@@ -1,25 +1,31 @@
 import { withImage, type ClickTarget } from '@/lib/acquire';
 import { keepAliveWhile } from '@/lib/host/keepalive';
 import { createLocalHost } from '@/lib/host/local';
-import type {
-  AcquireResult,
-  DebugRunResult,
-  HostRequest,
-  HostStatus,
-  ProcessResult,
-} from '@/lib/host/protocol';
+import type { AcquireResult, DebugRunResult, HostStatus, OutputAction } from '@/lib/host/protocol';
 import { callOffscreenHost, listenForOffscreenIdle } from '@/lib/host/remote';
+import { runJob, type CallHost } from '@/lib/jobs/run';
 import { MENU_COPY, MENU_DOWNLOAD, MENU_PARENT, menuAction } from '@/lib/menus';
 import { forceCpu } from '@/lib/settings';
 
 // Firefox exposes `menus` (with getTargetElement); Chromium only has `contextMenus`.
 const menus = (browser as unknown as { menus?: typeof browser.contextMenus }).menus ?? browser.contextMenus;
 
+interface FirefoxClipboard {
+  setImageData(data: ArrayBuffer, type: 'png' | 'jpeg'): Promise<void>;
+}
+
 export default defineBackground(() => {
   // Firefox: this event page is the inference host. Chromium: the offscreen document is.
-  let callHost: <T>(request: HostRequest) => Promise<T>;
+  let callHost: CallHost;
   if (import.meta.env.FIREFOX) {
-    const host = createLocalHost();
+    const host = createLocalHost({
+      // Works without page focus, even if the user switched tabs meanwhile.
+      writeClipboard: async (png) =>
+        (browser as unknown as { clipboard: FirefoxClipboard }).clipboard.setImageData(
+          await png.arrayBuffer(),
+          'png',
+        ),
+    });
     keepAliveWhile(
       () => host.engine.state !== 'unloaded',
       (listener) => host.engine.onStateChange(listener),
@@ -30,20 +36,19 @@ export default defineBackground(() => {
     callHost = callOffscreenHost;
   }
 
+  const run = (target: ClickTarget, action: OutputAction) => runJob(callHost, target, action);
+
   // Debug hooks for e2e tests and manual timing checks from the background console.
   Object.assign(globalThis, {
     cwbDebug: {
       run: async (url: string) =>
         callHost<DebugRunResult>({ type: 'debug-run', url, preferCpu: await forceCpu.getValue() }),
+      job: run,
+      acquire: (target: ClickTarget) =>
+        withImage(target, (source) => callHost<AcquireResult>({ type: 'acquire', source })),
       status: () => callHost<HostStatus>({ type: 'status' }),
       unload: () => callHost<null>({ type: 'unload' }),
       setIdle: (ms: number) => callHost<null>({ type: 'set-idle', ms }),
-      process: async (target: ClickTarget) => {
-        const preferCpu = await forceCpu.getValue();
-        return withImage(target, (source) => callHost<ProcessResult>({ type: 'process', source, preferCpu }));
-      },
-      acquire: (target: ClickTarget) =>
-        withImage(target, (source) => callHost<AcquireResult>({ type: 'acquire', source })),
     },
   });
 
@@ -65,10 +70,19 @@ export default defineBackground(() => {
     });
   });
 
-  menus.onClicked.addListener((info) => {
+  menus.onClicked.addListener((info, tab) => {
     const action = menuAction(info.menuItemId);
-    if (!action) return;
-    // Placeholder until image acquisition (M4) and outputs (M6) exist.
-    console.info(`[cwb] ${action}`, info.srcUrl);
+    if (!action || !info.srcUrl || tab?.id === undefined) return;
+    const target: ClickTarget = {
+      tabId: tab.id,
+      frameId: info.frameId ?? 0,
+      srcUrl: info.srcUrl,
+      targetElementId: (info as { targetElementId?: number }).targetElementId,
+    };
+    // Feedback UI (toast, queue, errors) comes in M7.
+    run(target, action).then(
+      (outcome) => console.info('[cwb] done', outcome),
+      (error: unknown) => console.error('[cwb] failed', error),
+    );
   });
 });

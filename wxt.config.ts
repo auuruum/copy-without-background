@@ -17,6 +17,8 @@ export default defineConfig({
       'storage',
       'activeTab',
       'scripting',
+      'downloads',
+      'clipboardWrite',
       ...(browser === 'firefox' ? [] : ['offscreen']),
     ],
     // Fetching images from any site or CDN without CORS restrictions.

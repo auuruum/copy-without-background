@@ -1,22 +1,105 @@
-import { InferenceEngine, type WorkerLike } from '../engine/engine';
-import { DEFAULT_MODEL_ID, getModel } from '../models';
-import { loadImage } from '../pipeline/load';
 import type { ImageSource } from '../acquire';
-import type { AcquireResult, DebugRunResult, HostRequest, HostStatus, ProcessResult } from './protocol';
+import { InferenceEngine, type EngineStage, type WorkerLike } from '../engine/engine';
+import { DEFAULT_MODEL_ID, getModel } from '../models';
+import { PipelineError, errorCode } from '../pipeline/errors';
+import { loadImage } from '../pipeline/load';
+import type {
+  AcquireResult,
+  DebugRunResult,
+  HostRequest,
+  HostStatus,
+  OutputAction,
+  ProcessResult,
+} from './protocol';
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
 
-/** The inference host: lives in a DOM context and owns the engine (and its worker). */
-export function createLocalHost() {
+/** Finished PNGs wait here for the download to finish or for a copy (including the click-to-copy fallback). */
+const RESULT_TTL_MS = 10 * 60_000;
+
+interface StoredResult {
+  png: Blob;
+  blobUrl?: string;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+export interface HostHooks {
+  /** Stage updates for the job's UI. */
+  onStage?(jobId: string, stage: EngineStage): void;
+  /** Firefox: write the PNG to the clipboard from the host itself. */
+  writeClipboard?(png: Blob): Promise<void>;
+}
+
+/** The inference host: lives in a DOM context and owns the engine (and its worker) and the results. */
+export function createLocalHost(hooks: HostHooks = {}) {
   const engine = new InferenceEngine({
     createWorker: () =>
       new Worker(browser.runtime.getURL('/inference-worker.js'), { type: 'module' }) as unknown as WorkerLike,
     resolveUrl: (path) => browser.runtime.getURL(`/${path}` as '/'),
   });
+  const results = new Map<string, StoredResult>();
+  const idleListeners = new Set<() => void>();
+  const notifyIfIdle = () => {
+    if (engine.state === 'unloaded' && results.size === 0) for (const l of idleListeners) l();
+  };
+  engine.onStateChange(notifyIfIdle);
+
+  function release(jobId: string): void {
+    const stored = results.get(jobId);
+    if (!stored) return;
+    clearTimeout(stored.timer);
+    if (stored.blobUrl) URL.revokeObjectURL(stored.blobUrl);
+    results.delete(jobId);
+    notifyIfIdle();
+  }
+
+  async function process(
+    jobId: string,
+    source: ImageSource,
+    preferCpu: boolean,
+    action: OutputAction,
+  ): Promise<ProcessResult> {
+    const t0 = performance.now();
+    const { image, filename } = await loadImage(source);
+    const loadImageMs = performance.now() - t0;
+    const { width, height } = image;
+    const model = getModel(DEFAULT_MODEL_ID)!;
+    const run = await engine
+      .run(image, { model, preferCpu, onStage: (stage) => hooks.onStage?.(jobId, stage) })
+      .catch((error: unknown) => {
+        // Engine failures aren't about how the image was fetched: don't retry other fetch routes.
+        throw errorCode(error)
+          ? error
+          : new PipelineError('engine', error instanceof Error ? error.message : String(error));
+      });
+    const png = run.png!;
+    const timings = { loadImageMs, ...run.timings };
+    console.info(`[cwb] ${filename} ${width}×${height} on ${run.backend}`, timings);
+    const result: ProcessResult = {
+      width,
+      height,
+      filename,
+      backend: run.backend,
+      fallbackReason: run.fallbackReason,
+      timings,
+      pngSize: png.size,
+    };
+    const stored: StoredResult = { png, timer: setTimeout(() => release(jobId), RESULT_TTL_MS) };
+    results.set(jobId, stored);
+    if (action === 'download') {
+      stored.blobUrl = URL.createObjectURL(png);
+      result.blobUrl = stored.blobUrl;
+    } else if (hooks.writeClipboard) {
+      await hooks.writeClipboard(png);
+      result.copied = true;
+      release(jobId);
+    }
+    return result;
+  }
 
   async function debugRun(url: string, preferCpu: boolean): Promise<DebugRunResult> {
     const t0 = performance.now();
@@ -40,42 +123,21 @@ export function createLocalHost() {
     };
   }
 
-  async function process(source: ImageSource, preferCpu: boolean): Promise<ProcessResult> {
-    const t0 = performance.now();
-    const { image, filename } = await loadImage(source);
-    const loadImageMs = performance.now() - t0;
-    const { width, height } = image;
-    const model = getModel(DEFAULT_MODEL_ID)!;
-    const stages: string[] = [];
-    const result = await engine.run(image, { model, preferCpu, onStage: (s) => stages.push(s) });
-    const png = result.png!;
-    const timings = { loadImageMs, ...result.timings };
-    console.info(`[cwb] ${filename} ${width}×${height} on ${result.backend}`, timings);
-    const head = new Uint8Array(await png.slice(0, 33).arrayBuffer());
-    return {
-      width,
-      height,
-      filename,
-      backend: result.backend,
-      stages,
-      timings,
-      pngSize: png.size,
-      pngHeadBase64: toBase64(head),
-    };
-  }
-
   async function handle(request: HostRequest): Promise<unknown> {
     switch (request.type) {
-      case 'debug-run':
-        return debugRun(request.url, request.preferCpu);
       case 'process':
-        return process(request.source, request.preferCpu);
+        return process(request.jobId, request.source, request.preferCpu, request.action);
+      case 'release':
+        release(request.jobId);
+        return null;
       case 'acquire': {
         const { image, filename, mime } = await loadImage(request.source);
         return { width: image.width, height: image.height, filename, mime } satisfies AcquireResult;
       }
+      case 'debug-run':
+        return debugRun(request.url, request.preferCpu);
       case 'status':
-        return { state: engine.state, idleMs: engine.idleMs } satisfies HostStatus;
+        return { state: engine.state, idleMs: engine.idleMs, results: results.size } satisfies HostStatus;
       case 'unload':
         engine.unload();
         return null;
@@ -85,7 +147,15 @@ export function createLocalHost() {
     }
   }
 
-  return { engine, handle };
+  return {
+    engine,
+    handle,
+    /** The PNG of a finished job, if it hasn't been released or expired. */
+    result: (jobId: string) => results.get(jobId)?.png,
+    /** Called when the model is unloaded and no results are pending. */
+    onIdle: (listener: () => void) => idleListeners.add(listener),
+    release,
+  };
 }
 
 export type LocalHost = ReturnType<typeof createLocalHost>;

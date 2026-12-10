@@ -1,15 +1,39 @@
 import type { ImageSource } from '../acquire';
-import type { Backend, EngineState } from '../engine/engine';
+import type { Backend, EngineStage, EngineState } from '../engine/engine';
 import type { PipelineErrorCode } from '../pipeline/errors';
+
+export type OutputAction = 'copy' | 'download';
 
 /** Requests from the background to the inference host (offscreen document or Firefox background page). */
 export type HostRequest =
-  | { type: 'debug-run'; url: string; preferCpu: boolean }
+  | { type: 'process'; jobId: string; source: ImageSource; preferCpu: boolean; action: OutputAction }
+  | { type: 'release'; jobId: string }
   | { type: 'acquire'; source: ImageSource }
-  | { type: 'process'; source: ImageSource; preferCpu: boolean }
+  | { type: 'debug-run'; url: string; preferCpu: boolean }
   | { type: 'status' }
   | { type: 'unload' }
   | { type: 'set-idle'; ms: number };
+
+export interface ProcessResult {
+  width: number;
+  height: number;
+  filename: string;
+  backend: Backend;
+  fallbackReason?: string;
+  timings: Record<string, number | undefined>;
+  pngSize: number;
+  /** `download`: a blob URL owned by the host, valid until `release`. */
+  blobUrl?: string;
+  /** `copy` on Firefox: the host already wrote the clipboard. */
+  copied?: boolean;
+}
+
+export interface AcquireResult {
+  width: number;
+  height: number;
+  filename: string;
+  mime: string;
+}
 
 export interface DebugRunResult {
   width: number;
@@ -26,31 +50,24 @@ export interface DebugRunResult {
 export interface HostStatus {
   state: EngineState;
   idleMs: number;
-}
-
-/** Debug summary of a full run; M6 replaces it with the copy/download outputs. */
-export interface ProcessResult {
-  width: number;
-  height: number;
-  filename: string;
-  backend: Backend;
-  stages: string[];
-  timings: Record<string, number | undefined>;
-  pngSize: number;
-  /** Signature + IHDR chunk of the PNG, for checking dimensions and color type. */
-  pngHeadBase64: string;
-}
-
-export interface AcquireResult {
-  width: number;
-  height: number;
-  filename: string;
-  mime: string;
+  results: number;
 }
 
 export type HostResponse<T = unknown> =
   { ok: true; value: T } | { ok: false; error: string; code?: PipelineErrorCode };
 
-/** Envelope used on runtime messaging between the Chromium service worker and the offscreen document. */
+/** Stage updates the host sends to the background while processing a job. */
+export interface HostStageMessage {
+  type: typeof HOST_STAGE;
+  jobId: string;
+  stage: EngineStage;
+}
+
+/** Runtime-messaging envelope between the Chromium service worker and the offscreen document. */
 export const OFFSCREEN_TARGET = 'cwb-offscreen';
 export const OFFSCREEN_IDLE = 'cwb-offscreen-idle';
+export const HOST_STAGE = 'cwb-host-stage';
+/** Port name prefix a page script uses to stream a finished PNG from the host (Chromium copy). */
+export const PNG_PORT_PREFIX = 'cwb-png:';
+/** base64 characters per port message; keeps each message far below Chromium's 64 MB limit. */
+export const PNG_CHUNK_CHARS = 8 * 1024 * 1024;
