@@ -1,7 +1,7 @@
 import type { ModelDescriptor } from '../models';
 import type { RgbaImage } from '../pipeline/tensor';
 export type { Backend } from './protocol';
-import type { Backend, FromWorker, LoadInfo, LoadRequest, RunInfo, RunRequest } from './protocol';
+import type { Backend, FromWorker, LoadInfo, LoadRequest, RunInfo, RunOutput, RunRequest } from './protocol';
 
 export interface WorkerLike {
   postMessage(message: unknown, transfer: Transferable[]): void;
@@ -18,21 +18,31 @@ export interface EngineConfig {
 }
 
 export type EngineState = 'unloaded' | 'loading' | 'ready' | 'running';
-export type EngineStage = 'loading-model' | 'removing-background';
+export type EngineStage = 'loading-model' | 'removing-background' | 'cleaning-edges';
 
 export interface RunOptions {
   model: ModelDescriptor;
   preferCpu: boolean;
+  /** Defaults to `cutout`. */
+  output?: RunOutput;
   onStage?: (stage: EngineStage) => void;
 }
 
 export interface RunResult {
-  mask: Float32Array;
+  mask?: Float32Array;
+  png?: Blob;
   backend: Backend;
   fallbackReason?: string;
   threads: number;
   coldStart: boolean;
-  timings: { loadMs?: number; preMs: number; inferMs: number; postMs: number };
+  timings: {
+    loadMs?: number;
+    preMs: number;
+    inferMs: number;
+    postMs: number;
+    mattingMs?: number;
+    encodeMs?: number;
+  };
 }
 
 export const DEFAULT_IDLE_MS = 5 * 60_000;
@@ -41,6 +51,7 @@ export const ORT_FILES = { script: 'ort/ort.bundle.min.mjs', wasm: 'ort/ort-wasm
 interface Pending {
   resolve(value: LoadInfo | RunInfo): void;
   reject(error: Error): void;
+  onStage?: (stage: EngineStage) => void;
 }
 
 /**
@@ -115,7 +126,10 @@ export class InferenceEngine {
     this.#setState('unloaded');
   }
 
-  async #run(image: RgbaImage, { model, preferCpu, onStage }: RunOptions): Promise<RunResult> {
+  async #run(
+    image: RgbaImage,
+    { model, preferCpu, output = 'cutout', onStage }: RunOptions,
+  ): Promise<RunResult> {
     clearTimeout(this.#idleTimer);
     const coldStart = this.#loaded?.key !== `${model.id}|${preferCpu}`;
     if (coldStart) onStage?.('loading-model');
@@ -123,12 +137,12 @@ export class InferenceEngine {
       const load = await this.load(model, preferCpu);
       onStage?.('removing-background');
       this.#setState('running');
-      const run = (await this.#call({ type: 'run', image } satisfies RunRequest, [
-        image.data.buffer,
-      ])) as RunInfo;
+      const request: RunRequest = { type: 'run', image, output };
+      const run = (await this.#call(request, [image.data.buffer], onStage)) as RunInfo;
       this.#setState('ready');
       return {
         mask: run.mask,
+        png: run.png,
         backend: run.backend,
         fallbackReason: run.fallbackReason ?? load.fallbackReason,
         threads: load.threads,
@@ -138,6 +152,8 @@ export class InferenceEngine {
           preMs: run.preMs,
           inferMs: run.inferMs,
           postMs: run.postMs,
+          mattingMs: run.mattingMs,
+          encodeMs: run.encodeMs,
         },
       };
     } finally {
@@ -150,11 +166,15 @@ export class InferenceEngine {
     this.#idleTimer = setTimeout(() => this.unload(), this.idleMs);
   }
 
-  #call(request: LoadRequest | RunRequest, transfer: Transferable[] = []): Promise<LoadInfo | RunInfo> {
+  #call(
+    request: LoadRequest | RunRequest,
+    transfer: Transferable[] = [],
+    onStage?: (stage: EngineStage) => void,
+  ): Promise<LoadInfo | RunInfo> {
     const worker = this.#ensureWorker();
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve, reject });
+      this.#pending.set(id, { resolve, reject, onStage });
       worker.postMessage({ ...request, id }, transfer);
     });
   }
@@ -165,6 +185,10 @@ export class InferenceEngine {
     worker.addEventListener('message', ({ data }) => {
       const pending = this.#pending.get(data.id);
       if (!pending) return;
+      if ('stage' in data) {
+        pending.onStage?.(data.stage);
+        return;
+      }
       this.#pending.delete(data.id);
       if (data.ok) pending.resolve(data.result);
       else pending.reject(new Error(data.error));

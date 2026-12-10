@@ -1,7 +1,8 @@
 import { InferenceEngine, type WorkerLike } from '../engine/engine';
 import { DEFAULT_MODEL_ID, getModel } from '../models';
 import { loadImage } from '../pipeline/load';
-import type { AcquireResult, DebugRunResult, HostRequest, HostStatus } from './protocol';
+import type { ImageSource } from '../acquire';
+import type { AcquireResult, DebugRunResult, HostRequest, HostStatus, ProcessResult } from './protocol';
 
 function toBase64(bytes: Uint8Array): string {
   let s = '';
@@ -23,10 +24,10 @@ export function createLocalHost() {
     const decodeMs = performance.now() - t0;
     const { width, height } = image;
     const model = getModel(DEFAULT_MODEL_ID)!;
-    const result = await engine.run(image, { model, preferCpu });
+    const result = await engine.run(image, { model, preferCpu, output: 'mask' });
     const timings = { decodeMs, ...result.timings };
     console.info(`[cwb] ${width}×${height} on ${result.backend} (${result.threads} threads)`, timings);
-    const quantized = Uint8Array.from(result.mask, (v) => Math.round(v * 255));
+    const quantized = Uint8Array.from(result.mask!, (v) => Math.round(v * 255));
     return {
       width,
       height,
@@ -39,10 +40,36 @@ export function createLocalHost() {
     };
   }
 
+  async function process(source: ImageSource, preferCpu: boolean): Promise<ProcessResult> {
+    const t0 = performance.now();
+    const { image, filename } = await loadImage(source);
+    const loadImageMs = performance.now() - t0;
+    const { width, height } = image;
+    const model = getModel(DEFAULT_MODEL_ID)!;
+    const stages: string[] = [];
+    const result = await engine.run(image, { model, preferCpu, onStage: (s) => stages.push(s) });
+    const png = result.png!;
+    const timings = { loadImageMs, ...result.timings };
+    console.info(`[cwb] ${filename} ${width}×${height} on ${result.backend}`, timings);
+    const head = new Uint8Array(await png.slice(0, 33).arrayBuffer());
+    return {
+      width,
+      height,
+      filename,
+      backend: result.backend,
+      stages,
+      timings,
+      pngSize: png.size,
+      pngHeadBase64: toBase64(head),
+    };
+  }
+
   async function handle(request: HostRequest): Promise<unknown> {
     switch (request.type) {
       case 'debug-run':
         return debugRun(request.url, request.preferCpu);
+      case 'process':
+        return process(request.source, request.preferCpu);
       case 'acquire': {
         const { image, filename, mime } = await loadImage(request.source);
         return { width: image.width, height: image.height, filename, mime } satisfies AcquireResult;

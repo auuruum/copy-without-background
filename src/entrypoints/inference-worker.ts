@@ -1,7 +1,16 @@
 // Dedicated inference worker. Started by InferenceEngine from the offscreen document (Chromium)
 // or the background page (Firefox). Extension APIs aren't available here: URLs come in the load request.
 import type * as OrtModule from 'onnxruntime-web';
-import type { Backend, FromWorker, LoadInfo, LoadRequest, RunInfo, ToWorker } from '@/lib/engine/protocol';
+import type {
+  Backend,
+  FromWorker,
+  LoadInfo,
+  LoadRequest,
+  RunInfo,
+  RunRequest,
+  ToWorker,
+} from '@/lib/engine/protocol';
+import { decontaminate } from '@/lib/matting/blur-fusion';
 import type { ModelDescriptor } from '@/lib/models';
 import { toInputTensor, toMask, type RgbaImage } from '@/lib/pipeline/tensor';
 
@@ -90,7 +99,7 @@ async function infer(
   return { data, dispose: () => tensor.dispose() };
 }
 
-async function run(image: RgbaImage): Promise<RunInfo> {
+async function run({ image, output: wanted }: RunRequest, onEdges: () => void): Promise<RunInfo> {
   if (!ort || !loaded) throw new Error('Model not loaded');
   const { model } = loaded.request;
   const t0 = performance.now();
@@ -116,14 +125,28 @@ async function run(image: RgbaImage): Promise<RunInfo> {
   const mask = toMask(output.data, model, image.width, image.height);
   output.dispose();
   const t3 = performance.now();
-  return {
-    mask,
+  const info: RunInfo = {
     backend: loaded.backend,
     fallbackReason: loaded.fallbackReason,
     preMs: t1 - t0,
     inferMs: t2 - t1,
     postMs: t3 - t2,
   };
+  if (wanted === 'mask') return { ...info, mask };
+
+  onEdges();
+  decontaminate(image.data, mask, image.width, image.height);
+  const t4 = performance.now();
+  return { ...info, png: await encodePng(image), mattingMs: t4 - t3, encodeMs: performance.now() - t4 };
+}
+
+async function encodePng({ width, height, data }: RgbaImage): Promise<Blob> {
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error(`No 2D canvas for ${width}×${height}`);
+  const pixels = new Uint8ClampedArray(data.buffer as ArrayBuffer, data.byteOffset, data.byteLength);
+  ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
 }
 
 export default defineUnlistedScript(() => {
@@ -134,9 +157,9 @@ export default defineUnlistedScript(() => {
       if (data.type === 'load') {
         reply = { id: data.id, ok: true, result: await load(data) };
       } else {
-        const result = await run(data.image);
+        const result = await run(data, () => scope.postMessage({ id: data.id, stage: 'cleaning-edges' }, []));
         reply = { id: data.id, ok: true, result };
-        scope.postMessage(reply, [result.mask.buffer]);
+        scope.postMessage(reply, result.mask ? [result.mask.buffer] : []);
         return;
       }
     } catch (error) {

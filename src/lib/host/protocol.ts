@@ -6,6 +6,7 @@ import type { PipelineErrorCode } from '../pipeline/errors';
 export type HostRequest =
   | { type: 'debug-run'; url: string; preferCpu: boolean }
   | { type: 'acquire'; source: ImageSource }
+  | { type: 'process'; source: ImageSource; preferCpu: boolean }
   | { type: 'status' }
   | { type: 'unload' }
   | { type: 'set-idle'; ms: number };
@@ -25,6 +26,19 @@ export interface DebugRunResult {
 export interface HostStatus {
   state: EngineState;
   idleMs: number;
+}
+
+/** Debug summary of a full run; M6 replaces it with the copy/download outputs. */
+export interface ProcessResult {
+  width: number;
+  height: number;
+  filename: string;
+  backend: Backend;
+  stages: string[];
+  timings: Record<string, number | undefined>;
+  pngSize: number;
+  /** Signature + IHDR chunk of the PNG, for checking dimensions and color type. */
+  pngHeadBase64: string;
 }
 
 export interface AcquireResult {
