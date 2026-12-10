@@ -205,3 +205,13 @@ Pre-processing takes ~45 ms and post-processing ~15 ms at this size.
 Matting dominates on GPU, so it's the WebGPU candidate (TODO).
 
 - Visual check on the golden fixtures, composited over a checkerboard: clean edges, no background halo.
+
+## M6: Outputs
+
+- **Results live in the host,** keyed by a job id, until they're released (download finished, copy done) or 10 minutes pass. That window is also what the Chromium [Click to copy] fallback (M7) reads from. The offscreen document closes only when the model is unloaded **and** no results are pending, so a blob URL can't vanish under a running download.
+- **Download:** the host creates the blob URL; the background calls `downloads.download({ filename, saveAs, conflictAction: 'uniquify' })`, waits for `complete`/`interrupted`, then releases (revokes) it. A cancelled Save As dialog (Firefox throws) counts as `interrupted`. Known edge: a Save As dialog left open past the 10-minute TTL loses its blob.
+- **Copy, Firefox:** the host (background page) calls `clipboard.setImageData(png, 'png')`. This works without page focus. Verified with `wl-paste` (see TESTING.md).
+- **Copy, Chromium:** a function injected into the clicked frame opens `runtime.connect({ name: 'cwb-png:<job>' })` straight to the offscreen document. It receives the PNG as 8 MB base64 chunks, because runtime messages are JSON and capped at 64 MB, and a photo-sized PNG can exceed that once base64-encoded. It then writes `new ClipboardItem({ 'image/png': promise })`. On failure, the result stays in the host for the M7 fallback.
+- **Engine errors are final** in the fetch fallback chain: the host wraps non-pipeline engine errors as `PipelineError('engine')`.
+- **Permissions added:** `downloads`, `clipboardWrite`.
+- **Service worker lifetime (Chromium):** stage messages from the offscreen doc, and the extension API calls of each job, keep resetting the 30 s idle timer. A single run is at most ~15 s on CPU.

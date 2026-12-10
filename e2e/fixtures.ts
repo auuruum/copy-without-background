@@ -1,15 +1,30 @@
 import { test as base, chromium, type BrowserContext, type Worker } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const extensionPath = path.resolve('.output/chrome-mv3');
 
-export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker }>({
+export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; downloadDir: string }>({
   // oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructuring pattern here
-  context: async ({}, use) => {
-    const context = await chromium.launchPersistentContext('', {
+  downloadDir: async ({}, use) => {
+    await use(mkdtempSync(path.join(tmpdir(), 'cwb-downloads-')));
+  },
+  context: async ({ downloadDir }, use) => {
+    const profile = mkdtempSync(path.join(tmpdir(), 'cwb-profile-'));
+    mkdirSync(path.join(profile, 'Default'));
+    writeFileSync(
+      path.join(profile, 'Default', 'Preferences'),
+      JSON.stringify({ download: { default_directory: downloadDir, prompt_for_download: false } }),
+    );
+    const context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
     });
+    // Playwright intercepts downloads and renames them to GUIDs, ignoring the extension's
+    // `filename`. Restore Chromium's own behavior so the real names and uniquifying are tested.
+    const page = context.pages()[0] ?? (await context.newPage());
+    await (await context.newCDPSession(page)).send('Browser.setDownloadBehavior', { behavior: 'default' });
     await use(context);
     await context.close();
   },

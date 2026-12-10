@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PNG } from 'pngjs';
@@ -79,6 +80,11 @@ export async function startFixtureServer(): Promise<{ server: Server; origin: st
           return send('text/plain', 'hotlinking denied', 403);
         return image('hotlink');
       }
+      case '/img/ball.png':
+        return send(
+          'image/png',
+          readFileSync(new URL('../tests/golden/fixtures/ball-640x480.png', import.meta.url)),
+        );
       case '/img/huge.png':
         return send('image/png', hugePng());
       case '/img/vector.svg':
