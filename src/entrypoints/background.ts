@@ -1,6 +1,7 @@
+import { withImage, type ClickTarget } from '@/lib/acquire';
 import { keepAliveWhile } from '@/lib/host/keepalive';
 import { createLocalHost } from '@/lib/host/local';
-import type { DebugRunResult, HostRequest, HostStatus } from '@/lib/host/protocol';
+import type { AcquireResult, DebugRunResult, HostRequest, HostStatus } from '@/lib/host/protocol';
 import { callOffscreenHost, listenForOffscreenIdle } from '@/lib/host/remote';
 import { MENU_COPY, MENU_DOWNLOAD, MENU_PARENT, menuAction } from '@/lib/menus';
 import { forceCpu } from '@/lib/settings';
@@ -31,6 +32,8 @@ export default defineBackground(() => {
       status: () => callHost<HostStatus>({ type: 'status' }),
       unload: () => callHost<null>({ type: 'unload' }),
       setIdle: (ms: number) => callHost<null>({ type: 'set-idle', ms }),
+      acquire: (target: ClickTarget) =>
+        withImage(target, (source) => callHost<AcquireResult>({ type: 'acquire', source })),
     },
   });
 
