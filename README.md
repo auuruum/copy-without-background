@@ -24,7 +24,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
 
 ## Build from source
 
-<!-- TODO(M2): model fetching (`pnpm fetch-models`) -->
+The ISNet model (~90 MB) is not stored in git. `pnpm install`, `pnpm build` and `pnpm dev` run `pnpm fetch-models` first. It downloads the `models-v1` release asset, verifies its SHA-256, caches it in `.cache/models/` and copies it to `public/models/`. If the cached file already matches the hash, nothing is downloaded.
+
+To rebuild the model yourself: `uv run scripts/models/convert-isnet.py`. It downloads rembg's fp32 ISNet, converts it to fp16 and prints the SHA-256.
+
+Golden test: `pnpm test:golden`. It also fetches the fp32 model. It compares the TypeScript pipeline against rembg reference masks (`uv run scripts/models/golden-reference.py`).
 
 ## Architecture
 

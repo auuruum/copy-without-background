@@ -2,6 +2,8 @@
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true },
   "include": [
+    "tests",
+    "vitest.golden.config.ts",
     "./.wxt/wxt.d.ts",
     "src",
     "e2e",

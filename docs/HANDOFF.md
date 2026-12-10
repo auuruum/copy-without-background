@@ -6,7 +6,7 @@ Last session: 2026-12-10 (second session).
 
 - Repo: local only (no GitHub repo yet, STOP 1 not reached). `main` has one commit: the bare scaffold.
 - Branch `docs/verify-assumptions` (not merged): `docs/DECISIONS.md` (M0 log), this file, `scripts/models/convert-isnet.py`.
-- Milestone: **M0 nearly done.** Nothing from M1+ exists yet (no WXT project, no package deps).
+- Milestones: **M0, M1 and M2 done** and merged to `main`. Next: **STOP 1** (ask to publish), then M3.
 - Done this session:
   - ISNet WebGPU fixed: the conversion script clears MaxPool `ceil_mode`, which is a provable no-op at 1024².
   - Ran the inference spike in Firefox, Chromium and Helium; timings are in DECISIONS.
@@ -27,7 +27,6 @@ Last session: 2026-12-10 (second session).
    - clipboard → M6;
    - Firefox keepalive → M3;
    - Referer → M4.
-3. Merge `docs/verify-assumptions` into `main` and start M1 (WXT scaffold).
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 
