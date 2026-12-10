@@ -1,4 +1,9 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
+
+const ORT_DIST = 'node_modules/onnxruntime-web/dist';
+// Only the files the inference worker loads: the JSEP bundle (WebGPU + WASM) and its binary.
+const ORT_FILES = ['ort.bundle.min.mjs', 'ort-wasm-simd-threaded.jsep.wasm'];
 
 export default defineConfig({
   srcDir: 'src',
@@ -7,17 +12,35 @@ export default defineConfig({
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
-    permissions: [browser === 'firefox' ? 'menus' : 'contextMenus'],
-    ...(browser === 'firefox' && {
-      browser_specific_settings: {
-        gecko: {
-          id: 'copy-without-background@auuruum.github.io',
-          strict_min_version: '140.0',
-          data_collection_permissions: { required: ['none'] },
-        },
-        // data_collection_permissions needs Firefox for Android 142+; silences web-ext lint.
-        gecko_android: { strict_min_version: '142.0' },
-      },
-    }),
+    permissions: [
+      browser === 'firefox' ? 'menus' : 'contextMenus',
+      'storage',
+      ...(browser === 'firefox' ? [] : ['offscreen']),
+    ],
+    // onnxruntime-web compiles its WebAssembly at run time.
+    content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: {
+              id: 'copy-without-background@auuruum.github.io',
+              strict_min_version: '140.0',
+              data_collection_permissions: { required: ['none'] },
+            },
+            // data_collection_permissions needs Firefox for Android 142+; silences web-ext lint.
+            gecko_android: { strict_min_version: '142.0' },
+          },
+        }
+      : {
+          // Cross-origin isolation gives the offscreen document SharedArrayBuffer → multi-threaded WASM.
+          cross_origin_embedder_policy: { value: 'require-corp' },
+          cross_origin_opener_policy: { value: 'same-origin' },
+        }),
   }),
+  hooks: {
+    'build:publicAssets': (_wxt, assets) => {
+      for (const file of ORT_FILES)
+        assets.push({ absoluteSrc: resolve(ORT_DIST, file), relativeDest: `ort/${file}` });
+    },
+  },
 });
