@@ -22,11 +22,8 @@ Last session: 2026-12-10 (second session).
 
 ## Next steps (in order)
 
-1. Get the owner's BiRefNet decision.
-2. Close the remaining OPEN items in `docs/DECISIONS.md` that are cheap now. The rest can be verified during the milestone that needs them:
-   - clipboard → M6;
-   - Firefox keepalive → M3;
-   - Referer → M4.
+1. **STOP 1**: ask the owner to create the public repo, push, and upload `.cache/models/isnet-general-use-fp16.onnx` as release `models-v1`. Then add CI and get it green.
+2. **M3**: inference engine. Verify the Firefox event-page keepalive here. Later milestones verify: Referer → M4, clipboard → M6.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 
