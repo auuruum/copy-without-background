@@ -1,0 +1,9 @@
+{
+  "extName": { "message": "Copy Without Background" },
+  "extDescription": {
+    "message": "Right-click any image to copy or download it with the background removed, 100% on-device."
+  },
+  "menuParent": { "message": "Remove background" },
+  "menuCopy": { "message": "Copy without background" },
+  "menuDownload": { "message": "Download without background" }
+}
