@@ -30,14 +30,16 @@ Evidence: inspected `onnxruntime-web@1.31.1` `dist/` and `lib/wasm/wasm-utils-im
 - `onnxruntime-web/jspi` uses `…jspi.wasm` (17.9 MB) and needs JSPI in the browser.
 - Plain WASM only: `ort-wasm-simd-threaded.wasm` (14.8 MB).
 - Size budget estimate (~27 MB for ORT) holds: ship exactly one of these binaries.
-- **OPEN**: which build to ship depends on the WebGPU kernel issue below.
+- **Decision: ship the default JSEP build** (`onnxruntime-web`, one 29.5 MB binary). After the MaxPool fix, ISNet runs correctly on its `webgpu` and `wasm` EPs in both browsers (see the inference spike below). The native `onnxruntime-web/webgpu` build was only marginally faster on cold runs and did not fix BiRefNet. Rejected: shipping two binaries.
 
 ### ISNet weights and fp16 conversion — CORRECTED
 
 - rembg `v0.0.0` `isnet-general-use.onnx`: 178,648,008 bytes, sha256 `60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a`, md5 `fc16ebd8b0c10d971d3513d564d01e29` (matches rembg 2.0.91's pinned md5).
 - Graph: opset 13, input `input_image` f32 `[1,3,1024,1024]`, 12 outputs, first is `output_image` f32 `[1,1,1024,1024]`. The graph **already ends in Sigmoid**. Fetch only `output_image` at run time.
 - **`onnxconverter-common` 1.16.0 `keep_io_types=True` produces an invalid graph**: ORT rejects it with `Type parameter (T) of Optype (Conv) bound to different types … (/side1/Conv)`. `Resize` is on its default block list and the cast insertion around it is wrong. Removing `Resize` from the block list fails too.
-- **Fix used:** `onnxruntime.transformers.float16.convert_float_to_float16(keep_io_types=True)` (onnxruntime 1.23.2) plus a topological sort, because the converter appends its input-cast node at the end and `onnx.checker` rejects that. The result has 238 fp16 initializers and 13 Casts, and is deterministic: 90,648,790 bytes, sha256 `d8b207660fe839d41c95566ecc977ceb00b4665c1058df78ca788f4bd9177807`. On ORT CPU (Python), max |fp16 − fp32| on `output_image` is 7.5e-5 for a random input.
+- **Fix used:** `onnxruntime.transformers.float16.convert_float_to_float16(keep_io_types=True)` (onnxruntime 1.23.2) plus a topological sort, because the converter appends its input-cast node at the end and `onnx.checker` rejects that. The result has 238 fp16 initializers and 13 Casts.
+- **MaxPool `ceil_mode`:** all 33 ISNet MaxPools are k=2, s=2, no pads, `ceil_mode=1`. onnxruntime-web's WebGPU kernel can't execute `ceil_mode=1`. With the fixed 1024×1024 input every pool input is even-sized (smallest 32×32), so `ceil_mode=0` is bit-identical. The script sets it to 0 and **exits if any pool window wouldn't tile exactly** (shape inference check). That was simpler than option (a), `Pad(-inf)`, and equally exact.
+- Output (2026-12-10, with the MaxPool fix): 90,648,790 bytes, sha256 `0c08662896b4564b4b51df2ce58628abed765993cbb452fc5dae073d4e8731c1`, deterministic across runs. Superseded the pre-fix `d8b20766…177807`. On ORT CPU (Python), max |fp16 − fp32| on `output_image` is 7.5e-5 for a random input.
 - Script: `scripts/models/convert-isnet.py` (`uv run`, PEP 723).
 
 ### rembg reference I/O (rembg 2.0.91 source) — CONFIRMED with one correction
@@ -68,6 +70,7 @@ Probe extension installed temporarily via `web-ext run` (profile is fresh each t
     (a) rewrite the graph in `convert-isnet.py`: replace `ceil_mode=1` MaxPool with an explicit `Pad`(-inf) + `ceil_mode=0` MaxPool (exactly equivalent);
     (b) ship `onnxruntime-web/webgpu` (native WebGPU EP) instead of JSEP and test it.
     Option (a) is preferred because it is deterministic and EP-independent.
+    **RESOLVED** by clearing `ceil_mode` (see the ISNet section).
   - **WebGPU (JSEP) BiRefNet-lite fp16 FAILS** in Firefox: `kernel "[Cast] graph_input_cast0" is not allowed to be called recursively`. Not yet tested on Chromium; it may be specific to Firefox's WebGPU. OPEN.
 
 ### Chromium capabilities — spike, MV3 service worker + offscreen document + Worker
@@ -77,7 +80,31 @@ Probe extension installed temporarily via `web-ext run` (profile is fresh each t
 - **Helium (Linux, NVIDIA): WebGPU adapter available by default** in the offscreen document and its Worker, with `shader-f16`.
 - Playwright headless Chromium: `navigator.gpu` exists but `requestAdapter()` returns null → e2e covers the CPU path.
 - Offscreen docs only expose `chrome.runtime`: there is no `chrome.storage` there.
-- **OPEN**: ORT inference timings in the Chromium offscreen doc (WASM multi-thread, WebGPU in Helium). Spike files are ready in `/tmp/cwb-spike/ort-cr` (they won't survive a reboot; see HANDOFF for how to recreate them).
+
+### Inference spike (2026-12-10): ORT 1.31.1 in a dedicated module Worker
+
+Model fp16 at 1024×1024, synthetic input. Host: Firefox background page, Chromium offscreen doc. Measured on an RTX 4060 machine; times are for one run (cold / warm).
+
+| Browser | Build / EP | Model | Threads | Create | Run (cold / warm) |
+|---|---|---|---|---|---|
+| Firefox 161 | JSEP / webgpu | ISNet | 1 | 331 ms | 312 / 186 ms |
+| Firefox 161 | native webgpu / webgpu | ISNet | 1 | 335 ms | 252 / 184 ms |
+| Firefox 161 | JSEP / wasm | ISNet | 1 | 236 ms | 7.8 / 7.7 s |
+| Chromium 159 headless | JSEP / wasm | ISNet | 4 | 523 ms | 2.1 / 2.1 s |
+| Helium (Cr 158) | JSEP / webgpu | ISNet | 4 | 643 ms | 548 / 92 ms |
+| Helium (Cr 158) | native webgpu / webgpu | ISNet | 4 | 723 ms | 276 / 79 ms |
+
+- ISNet output stats agree across all EPs and browsers (mean 0.00345–0.00349, max 0.068, no NaN). CONFIRMED: ISNet fp16 is correct on WebGPU and WASM.
+- **BiRefNet-lite fp16 (`onnx-community`) does not run in either browser**:
+  - Firefox JSEP webgpu: `[Cast] … called recursively`.
+  - Firefox native webgpu: `Failed to create a WebGPU compute pipeline`.
+  - Helium JSEP webgpu: `std::bad_alloc`.
+  - Helium native webgpu: `numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage`.
+  - Chromium JSEP wasm (4 threads): `std::bad_alloc`, also with mem arena and mem pattern off and with `graphOptimizationLevel: 'basic'`.
+  
+  The wasm32 heap (4 GB) appears too small for BiRefNet at 1024².
+- **DECISION (owner, 2026-12-10): BiRefNet-lite is out of v1** (spec deviation, flag it in the handoff). v1 ships ISNet only. The model registry stays pluggable (descriptor with `source: 'bundled' | 'download'`), but no downloadable model ships, so the popup's Download/Delete UI and the M7 download e2e are deferred to TODO. Rejected: shipping a model that can't run, and spending more spike time (fp32 graph, lower resolution, wasm64) before the v1 concept is proven.
+- Spike files: `/tmp/cwb-spike` (`ff/`, `cr/`, `cr-run.mjs`, `cfg-*.json`, `report-*.log`).
 
 ### Planned architecture (to be confirmed by the remaining spikes)
 
@@ -88,6 +115,8 @@ Probe extension installed temporarily via `web-ext run` (profile is fresh each t
 - Hotlink-protected cross-origin images on Chromium: the SW fetch has no page `Referer`, and a content-script fetch is CORS-bound. **OPEN**: a cross-origin Referer check may need `declarativeNetRequestWithHostAccess` (session rule that sets `Referer` for the extension's own requests). That permission isn't on the owner's list, so if it's adopted, flag it as a deviation.
 
 ### Still OPEN from Part 3
+Each is verified in the milestone that first depends on it: clipboard → M6, keepalive → M3, Referer → M4, AMO size and sources zip → M9, Firefox host permissions and WebGPU enable steps → M7.
+
 - AMO per-file size limit (200 MB?).
 - `wxt zip -b firefox` sources zip.
 - Firefox host permissions on a real (non-temporary) install.
