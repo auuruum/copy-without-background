@@ -14,3 +14,4 @@
 ## Deferred during the v1 build
 
 - **BiRefNet-lite as a downloadable model**, with the popup Download/progress/SHA-256/Delete flow. The onnx-community fp16 export fails in both browsers: WebGPU kernel errors, and `std::bad_alloc` on WASM. Revisit with an fp32 graph, a lower input resolution, or wasm64. See `docs/DECISIONS.md`.
+- **Cross-origin hotlink-protected images on Chromium** (no CORS headers): set `Referer` on the extension's fetch with a `declarativeNetRequest` session rule. This needs the `declarativeNetRequest` permission.

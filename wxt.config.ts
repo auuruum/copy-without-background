@@ -15,8 +15,12 @@ export default defineConfig({
     permissions: [
       browser === 'firefox' ? 'menus' : 'contextMenus',
       'storage',
+      'activeTab',
+      'scripting',
       ...(browser === 'firefox' ? [] : ['offscreen']),
     ],
+    // Fetching images from any site or CDN without CORS restrictions.
+    host_permissions: ['<all_urls>'],
     // onnxruntime-web compiles its WebAssembly at run time.
     content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
     ...(browser === 'firefox'

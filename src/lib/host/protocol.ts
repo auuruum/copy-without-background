@@ -1,8 +1,11 @@
+import type { ImageSource } from '../acquire';
 import type { Backend, EngineState } from '../engine/engine';
+import type { PipelineErrorCode } from '../pipeline/errors';
 
 /** Requests from the background to the inference host (offscreen document or Firefox background page). */
 export type HostRequest =
   | { type: 'debug-run'; url: string; preferCpu: boolean }
+  | { type: 'acquire'; source: ImageSource }
   | { type: 'status' }
   | { type: 'unload' }
   | { type: 'set-idle'; ms: number };
@@ -24,7 +27,15 @@ export interface HostStatus {
   idleMs: number;
 }
 
-export type HostResponse<T = unknown> = { ok: true; value: T } | { ok: false; error: string };
+export interface AcquireResult {
+  width: number;
+  height: number;
+  filename: string;
+  mime: string;
+}
+
+export type HostResponse<T = unknown> =
+  { ok: true; value: T } | { ok: false; error: string; code?: PipelineErrorCode };
 
 /** Envelope used on runtime messaging between the Chromium service worker and the offscreen document. */
 export const OFFSCREEN_TARGET = 'cwb-offscreen';

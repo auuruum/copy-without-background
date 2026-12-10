@@ -6,7 +6,7 @@ Last session: 2026-12-10 (second session).
 
 - Repo: local only (no GitHub repo yet, STOP 1 not reached). `main` has one commit: the bare scaffold.
 - Branch `docs/verify-assumptions` (not merged): `docs/DECISIONS.md` (M0 log), this file, `scripts/models/convert-isnet.py`.
-- Milestones: **M0–M3 done.** STOP 1 is done: the public repo, release `models-v1` and CI are green. Next: M4.
+- Milestones: **M0–M4 done.** STOP 1 is done: the public repo, release `models-v1` and CI are green. Next: M5.
 - Done this session:
   - ISNet WebGPU fixed: the conversion script clears MaxPool `ceil_mode`, which is a provable no-op at 1024².
   - Ran the inference spike in Firefox, Chromium and Helium; timings are in DECISIONS.
@@ -22,8 +22,8 @@ Last session: 2026-12-10 (second session).
 
 ## Next steps (in order)
 
-1. **M4**: image acquisition. Verify the Referer/hotlink behavior, and that COEP `require-corp` in the offscreen doc doesn't block extension fetches of cross-origin images.
-2. M5 → M6 (verify clipboard) → M7 → M8 → M9 (also the CI license check, AMO size and sources zip) → STOP 2 → M10 → STOP 3.
+1. **M5**: post-processing (blur-fusion edge cleanup, PNG encode), then the real `process` host request (acquire → engine → matting → encode) behind the menu.
+2. M6 (verify clipboard) → M7 (verify Firefox signed-install host permissions) → M8 → M9 (CI license check, AMO size, sources zip) → STOP 2 → M10 → STOP 3.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 

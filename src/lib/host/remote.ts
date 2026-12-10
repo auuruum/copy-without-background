@@ -1,4 +1,5 @@
 import { DEFAULT_IDLE_MS } from '../engine/engine';
+import { PipelineError } from '../pipeline/errors';
 import { OFFSCREEN_IDLE, OFFSCREEN_TARGET, type HostRequest, type HostResponse } from './protocol';
 
 const OFFSCREEN_PATH = '/offscreen.html';
@@ -25,7 +26,10 @@ async function ensureOffscreen(): Promise<void> {
 
 /** Chromium: forwards host requests to the offscreen document, creating it on demand. */
 export async function callOffscreenHost<T>(request: HostRequest): Promise<T> {
-  if (request.type !== 'debug-run' && !(await hasOffscreen())) {
+  if (
+    (request.type === 'status' || request.type === 'unload' || request.type === 'set-idle') &&
+    !(await hasOffscreen())
+  ) {
     // Nothing loaded; answer without spinning up the document.
     if (request.type === 'status') return { state: 'unloaded', idleMs: DEFAULT_IDLE_MS } as T;
     return null as T;
@@ -36,7 +40,8 @@ export async function callOffscreenHost<T>(request: HostRequest): Promise<T> {
     request,
   })) as HostResponse<T>;
   if (!response) throw new Error('No response from the offscreen document');
-  if (!response.ok) throw new Error(response.error);
+  if (!response.ok)
+    throw response.code ? new PipelineError(response.code, response.error) : new Error(response.error);
   return response.value;
 }
 

@@ -165,3 +165,20 @@ Pre-processing takes ~45 ms and post-processing ~15 ms at this size.
 
 - **`web-ext lint`: 0 errors, 3 expected warnings.** Two are `UNSAFE_VAR_ASSIGNMENT` for the computed `import()`: ours loads the packaged ORT, and ORT's own. The third is `DANGEROUS_EVAL` for a `new Function` inside ORT's emscripten glue: the CSP has no `unsafe-eval`, so that path can't run. Explain all three in the AMO reviewer notes (M9).
 - **Debug path:** the background exposes `globalThis.cwbDebug.{run,status,unload,setIdle}`, which is used by `e2e/engine.spec.ts` and handy from the background console. The e2e test runs full ISNet in the offscreen doc on the WASM fallback and checks IoU ≥ 0.98 vs the rembg reference, multi-threading, warm reuse, and that the offscreen doc closes after a 1 s idle.
+
+## M4: Image acquisition
+
+- **Finding the clicked element.** Firefox uses `menus.getTargetElement(targetElementId)` inside a function injected with `scripting.executeScript` into `info.frameId`. Chromium (and the Firefox fallback) uses the same injected function to match `info.srcUrl` against `currentSrc`, then `src`, of `document.images` in that frame. **There's no always-on content script.** Tracking `contextmenu` in every page was rejected: it costs every page load something for a rare action. The matching approach's only weakness is several `<img>` with the same URL but different `srcset`, which is rare and harmless.
+- **Largest source** (`pickLargestSource`, unit-tested): the candidates are the `<img srcset>` plus the `srcset` of `<picture><source>` elements whose `media` matches. Pick the widest `w` candidate if it's wider than `naturalWidth`. Without `w` candidates, pick the densest `x > 1`. Otherwise use `currentSrc`/`src`. The `srcset` parser follows the HTML algorithm, handling commas in URLs, `data:` candidates, and `h`/invalid descriptors.
+- **Fallback chain** (`withImage`):
+  1. The host's own fetch, with `credentials: 'include'`. Host permissions bypass CORS.
+  2. A `fetch` inside the page frame, which sends the page's Referer and cookies and is the only way to read `blob:`. The bytes come back as a data URL, because Chromium messaging is JSON-only.
+  3. Drawing the loaded `<img>` to a canvas, unless the canvas is tainted.
+
+  `svg`, `too-large` and `engine` errors stop the chain. All other errors try the next route, and if every route fails, the first error is reported.
+
+- **Verified in both browsers:** the e2e test on Chromium, plus a headless Firefox 161 probe with the same fixture server, covering same-origin, cross-origin (no CORS headers), `srcset` → the 256w candidate, `data:`, `blob:` → via page, Referer-protected → via page, an image in a cross-origin iframe, and an SVG → `svg` error. **COEP `require-corp` on the offscreen doc doesn't block** extension fetches of cross-origin images without CORP/CORS headers.
+- **Known limitation (Chromium):** a cross-origin, Referer-protected image without CORS headers fails. The extension fetch sends no Referer, the page fetch is blocked by CORS, and the canvas is tainted. Fixing it needs `declarativeNetRequest` to set the Referer, which isn't in the accepted permission list, so it goes to TODO. Firefox content-script fetches bypass CORS through host permissions, so this case should work there (not covered by the fixture).
+- **Limits:** max side 16384 px and max area 50 MP (~8 bytes/pixel for RGBA plus the float mask, so ~400 MB at the limit). Larger images fail with `too-large`; they're never downscaled. SVG is detected by MIME type or by sniffing `<svg` in the first 512 bytes when the type isn't a raster `image/*`.
+- **Permissions added:** `activeTab`, `scripting`, `host_permissions: ['<all_urls>']`. On a temporary Firefox install, `permissions.contains({origins: ['<all_urls>']})` is `true`. Whether a signed install grants it is still to be checked in M7.
+- **Not covered by automation:** Firefox's `targetElementId` path needs a real right-click. Covered by the manual checklist.
