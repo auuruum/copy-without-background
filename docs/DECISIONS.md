@@ -135,3 +135,12 @@ Each is verified in the milestone that first depends on it: clipboard → M6, ke
 - **Permissions are added per milestone, as each one is first used.** The M1 manifest has only the menu permission.
 - **Icons** are rendered from `assets/icon.svg` by Playwright Chromium (`pnpm icons`) and committed under `public/icon/`.
 - **Menu e2e:** no API lists context-menu items, so the test calls `contextMenus.update(id, {})` on each id; it rejects for unknown ids. The same probe passed in a headless Firefox `web-ext run` (all 3 ids, localized title). Opening the native menu UI itself stays in the manual checklist.
+
+## M2: Model pipeline
+
+- **Model descriptor** (`src/lib/models`): id, name, size, license, sha256, source (`bundled` path or `download` URL), input size and names, mean/std, and the output activation (`none` | `sigmoid`). Min-max normalization is always applied. BiRefNet would only need `sigmoid` and ImageNet mean/std.
+- **The resize is pure TypeScript** (`src/lib/image/resample.ts`): separable, antialiased triangle filter (Pillow BILINEAR semantics). It's the same code in the browser and in the Node golden test, so the test checks exactly what ships. Rejected: canvas `drawImage` scaling, which is untestable in Node and differs per browser.
+- **Golden test results**: IoU vs rembg (fp32 ISNet, LANCZOS) is **0.9993–0.9996** on all 5 fixtures. fp16 vs fp32 through our pipeline: **IoU 1.0, max |Δ| ≤ 0.0005**. The threshold is 0.98.
+- **Fixtures are synthetic** (`scripts/models/golden-reference.py`, seeded PIL drawings: sphere, mug, star, figure, table scene; 333×500 up to 1600×900), so no image licensing is involved. Only one fixture has noise: noise doesn't compress, and the fixtures total ~420 KB.
+- **`fetch-models`** caches in `.cache/models` and copies to `public/models/` (both gitignored). It runs from `postinstall`, `dev`, `build` and `zip`; `--golden` also fetches the fp32 model from rembg's release. **Until STOP 1 the `models-v1` URL returns 404**, so it relies on the locally converted cache.
+- **pnpm `allowBuilds`**: `onnxruntime-node` and `protobufjs` install scripts are denied. ORT-node's script only downloads optional GPU binaries, and the CPU binary ships in the package.

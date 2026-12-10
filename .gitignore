@@ -11,3 +11,4 @@ coverage/
 *.log
 .DS_Store
 web-ext-artifacts/
+public/models/

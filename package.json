@@ -12,28 +12,37 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "wxt",
-    "dev:firefox": "wxt -b firefox",
-    "build": "wxt build",
-    "build:firefox": "wxt build -b firefox",
-    "zip": "wxt zip",
-    "zip:firefox": "wxt zip -b firefox",
+    "dev": "node scripts/fetch-models.ts && wxt",
+    "dev:firefox": "node scripts/fetch-models.ts && wxt -b firefox",
+    "build": "node scripts/fetch-models.ts && wxt build",
+    "build:firefox": "node scripts/fetch-models.ts && wxt build -b firefox",
+    "zip": "node scripts/fetch-models.ts && wxt zip",
+    "zip:firefox": "node scripts/fetch-models.ts && wxt zip -b firefox",
     "lint": "oxlint --deny-warnings && prettier --check .",
     "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3 --self-hosted",
     "format": "prettier --write .",
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "wxt build && playwright test",
+    "test:e2e": "pnpm build && playwright test",
     "icons": "node scripts/icons.ts",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare && node scripts/fetch-models.ts",
+    "fetch-models": "node scripts/fetch-models.ts",
+    "test:golden": "node scripts/fetch-models.ts --golden && vitest run --config vitest.golden.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/pngjs": "^6.0.5",
+    "onnxruntime-node": "1.31.1",
     "oxlint": "1.97.0",
+    "pngjs": "^7.0.0",
     "prettier": "3.10.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
     "web-ext": "10.9.0",
     "wxt": "0.21.5"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
   }
 }
