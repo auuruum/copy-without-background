@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <pattern id="checker" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#ffffff"/>
+      <rect width="16" height="16" fill="#cfd4dc"/>
+      <rect x="16" y="16" width="16" height="16" fill="#cfd4dc"/>
+    </pattern>
+    <clipPath id="tile"><rect x="4" y="4" width="120" height="120" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="128" height="128" fill="url(#checker)"/>
+  </g>
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="none" stroke="#5b6472" stroke-width="4"/>
+  <g stroke="#7c3aed" stroke-width="9" stroke-linecap="round" fill="none">
+    <line x1="40" y1="30" x2="86" y2="86"/>
+    <line x1="88" y1="30" x2="42" y2="86"/>
+    <circle cx="36" cy="96" r="13" fill="#ffffff"/>
+    <circle cx="92" cy="96" r="13" fill="#ffffff"/>
+  </g>
+  <circle cx="64" cy="58" r="5" fill="#ffffff" stroke="#7c3aed" stroke-width="3"/>
+</svg>

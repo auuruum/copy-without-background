@@ -7,17 +7,17 @@ Status tags for Part 3 `[verify]` items: **CONFIRMED**, **CORRECTED**, **OPEN**.
 
 ### Tool versions (npm registry, 2026-12-10)
 
-| Package | Version | License | Notes |
-|---|---|---|---|
-| wxt | 0.21.5 | MIT | |
-| onnxruntime-web / -node | 1.31.1 | MIT | |
-| @playwright/test | 1.65.2 | Apache-2.0 | bundled Chromium is 159 (`HeadlessChrome/159`) |
-| web-ext | 10.9.0 | **MPL-2.0** | dev-only tool, never shipped. License check must be strict for prod deps and allow MPL-2.0 for listed dev tools |
-| typescript | 7.0.2 | Apache-2.0 | |
-| vitest | 5.1.2 | MIT | |
-| oxlint | 1.97.0 | MIT | |
-| prettier | 3.10.2 | MIT | |
-| license-checker-rseidelsohn | 5.0.1 | BSD-3-Clause | |
+| Package                     | Version | License      | Notes                                                                                                           |
+| --------------------------- | ------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
+| wxt                         | 0.21.5  | MIT          |                                                                                                                 |
+| onnxruntime-web / -node     | 1.31.1  | MIT          |                                                                                                                 |
+| @playwright/test            | 1.65.2  | Apache-2.0   | bundled Chromium is 159 (`HeadlessChrome/159`)                                                                  |
+| web-ext                     | 10.9.0  | **MPL-2.0**  | dev-only tool, never shipped. License check must be strict for prod deps and allow MPL-2.0 for listed dev tools |
+| typescript                  | 7.0.2   | Apache-2.0   |                                                                                                                 |
+| vitest                      | 5.1.2   | MIT          |                                                                                                                 |
+| oxlint                      | 1.97.0  | MIT          |                                                                                                                 |
+| prettier                    | 3.10.2  | MIT          |                                                                                                                 |
+| license-checker-rseidelsohn | 5.0.1   | BSD-3-Clause |                                                                                                                 |
 
 Rejected: `sharp` for icon export (its prebuilt libvips binary is LGPL-3.0). Plan: render the SVG with Playwright Chromium (already a dev dep) and screenshot each size.
 
@@ -85,14 +85,14 @@ Probe extension installed temporarily via `web-ext run` (profile is fresh each t
 
 Model fp16 at 1024×1024, synthetic input. Host: Firefox background page, Chromium offscreen doc. Measured on an RTX 4060 machine; times are for one run (cold / warm).
 
-| Browser | Build / EP | Model | Threads | Create | Run (cold / warm) |
-|---|---|---|---|---|---|
-| Firefox 161 | JSEP / webgpu | ISNet | 1 | 331 ms | 312 / 186 ms |
-| Firefox 161 | native webgpu / webgpu | ISNet | 1 | 335 ms | 252 / 184 ms |
-| Firefox 161 | JSEP / wasm | ISNet | 1 | 236 ms | 7.8 / 7.7 s |
-| Chromium 159 headless | JSEP / wasm | ISNet | 4 | 523 ms | 2.1 / 2.1 s |
-| Helium (Cr 158) | JSEP / webgpu | ISNet | 4 | 643 ms | 548 / 92 ms |
-| Helium (Cr 158) | native webgpu / webgpu | ISNet | 4 | 723 ms | 276 / 79 ms |
+| Browser               | Build / EP             | Model | Threads | Create | Run (cold / warm) |
+| --------------------- | ---------------------- | ----- | ------- | ------ | ----------------- |
+| Firefox 161           | JSEP / webgpu          | ISNet | 1       | 331 ms | 312 / 186 ms      |
+| Firefox 161           | native webgpu / webgpu | ISNet | 1       | 335 ms | 252 / 184 ms      |
+| Firefox 161           | JSEP / wasm            | ISNet | 1       | 236 ms | 7.8 / 7.7 s       |
+| Chromium 159 headless | JSEP / wasm            | ISNet | 4       | 523 ms | 2.1 / 2.1 s       |
+| Helium (Cr 158)       | JSEP / webgpu          | ISNet | 4       | 643 ms | 548 / 92 ms       |
+| Helium (Cr 158)       | native webgpu / webgpu | ISNet | 4       | 723 ms | 276 / 79 ms       |
 
 - ISNet output stats agree across all EPs and browsers (mean 0.00345–0.00349, max 0.068, no NaN). CONFIRMED: ISNet fp16 is correct on WebGPU and WASM.
 - **BiRefNet-lite fp16 (`onnx-community`) does not run in either browser**:
@@ -101,8 +101,9 @@ Model fp16 at 1024×1024, synthetic input. Host: Firefox background page, Chromi
   - Helium JSEP webgpu: `std::bad_alloc`.
   - Helium native webgpu: `numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage`.
   - Chromium JSEP wasm (4 threads): `std::bad_alloc`, also with mem arena and mem pattern off and with `graphOptimizationLevel: 'basic'`.
-  
+
   The wasm32 heap (4 GB) appears too small for BiRefNet at 1024².
+
 - **DECISION (owner, 2026-12-10): BiRefNet-lite is out of v1** (spec deviation, flag it in the handoff). v1 ships ISNet only. The model registry stays pluggable (descriptor with `source: 'bundled' | 'download'`), but no downloadable model ships, so the popup's Download/Delete UI and the M7 download e2e are deferred to TODO. Rejected: shipping a model that can't run, and spending more spike time (fp32 graph, lower resolution, wasm64) before the v1 concept is proven.
 - Spike files: `/tmp/cwb-spike` (`ff/`, `cr/`, `cr-run.mjs`, `cfg-*.json`, `report-*.log`).
 
@@ -115,6 +116,7 @@ Model fp16 at 1024×1024, synthetic input. Host: Firefox background page, Chromi
 - Hotlink-protected cross-origin images on Chromium: the SW fetch has no page `Referer`, and a content-script fetch is CORS-bound. **OPEN**: a cross-origin Referer check may need `declarativeNetRequestWithHostAccess` (session rule that sets `Referer` for the extension's own requests). That permission isn't on the owner's list, so if it's adopted, flag it as a deviation.
 
 ### Still OPEN from Part 3
+
 Each is verified in the milestone that first depends on it: clipboard → M6, keepalive → M3, Referer → M4, AMO size and sources zip → M9, Firefox host permissions and WebGPU enable steps → M7.
 
 - AMO per-file size limit (200 MB?).
@@ -124,3 +126,12 @@ Each is verified in the milestone that first depends on it: clipboard → M6, ke
 - What ORT does automatically when `shader-f16` is missing.
 - Current WebGPU enable steps for Chromium 158 on Linux (Helium had it on by default here).
 - Clipboard behavior (Firefox `setImageData` transparency in GIMP/Krita/LibreOffice; Chromium content-script `ClipboardItem`).
+
+## M1: Scaffold
+
+- **`manifestVersion: 3` is set in `wxt.config.ts`.** WXT 0.21 builds Firefox as MV2 by default.
+- **The permission is `menus` on Firefox and `contextMenus` on Chromium.** `menus.getTargetElement` (M4) is only available with `menus`. The background code uses `browser.menus ?? browser.contextMenus`.
+- **`gecko_android.strict_min_version: "142.0"`** is in the manifest because `data_collection_permissions` needs Firefox for Android 142+, and without it `web-ext lint` warns. The key only sets a minimum version; whether Android is offered is decided on AMO.
+- **Permissions are added per milestone, as each one is first used.** The M1 manifest has only the menu permission.
+- **Icons** are rendered from `assets/icon.svg` by Playwright Chromium (`pnpm icons`) and committed under `public/icon/`.
+- **Menu e2e:** no API lists context-menu items, so the test calls `contextMenus.update(id, {})` on each id; it rejects for unknown ids. The same probe passed in a headless Firefox `web-ext run` (all 3 ids, localized title). Opening the native menu UI itself stays in the manual checklist.

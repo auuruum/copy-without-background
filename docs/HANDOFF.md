@@ -3,6 +3,7 @@
 Last session: 2026-12-10 (second session).
 
 ## State
+
 - Repo: local only (no GitHub repo yet, STOP 1 not reached). `main` has one commit: the bare scaffold.
 - Branch `docs/verify-assumptions` (not merged): `docs/DECISIONS.md` (M0 log), this file, `scripts/models/convert-isnet.py`.
 - Milestone: **M0 nearly done.** Nothing from M1+ exists yet (no WXT project, no package deps).
@@ -16,9 +17,11 @@ Last session: 2026-12-10 (second session).
   - `birefnet-lite-fp16.onnx` sha256 `d39b897c…fec402`
 
 ## Owner decisions
+
 - BiRefNet-lite dropped from v1 (owner, 2026-12-10); see DECISIONS.
 
 ## Next steps (in order)
+
 1. Get the owner's BiRefNet decision.
 2. Close the remaining OPEN items in `docs/DECISIONS.md` that are cheap now. The rest can be verified during the milestone that needs them:
    - clipboard → M6;
@@ -27,6 +30,7 @@ Last session: 2026-12-10 (second session).
 3. Merge `docs/verify-assumptions` into `main` and start M1 (WXT scaffold).
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
+
 - `npm i onnxruntime-web@1.31.1 web-ext@10.9.0 playwright@1.65.2`.
 - Copy the ORT `.mjs`/`.wasm` files and the models into the extension dirs. Don't use symlinks: `fetch` fails with AbortError (hardlinks are fine).
 - Report server: Node HTTP on 127.0.0.1:8765 with CORS and CORP headers. It appends POST bodies to `report.log`. Run it with `hc run --bg --name probe-server node server.mjs`.
@@ -36,6 +40,7 @@ Last session: 2026-12-10 (second session).
 - Don't `pkill -f` a pattern that appears in your own command line: it kills the shell.
 
 ## Owner notes
+
 - Visible browser windows go on the **left monitor**: Hyprland output `HDMI-A-1`, workspace 7. Move them with
   `HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/$(id -u)/hypr/ | head -1) hyprctl dispatch movetoworkspacesilent 7,pid:<pid>`.
   Prefer headless runs where possible.

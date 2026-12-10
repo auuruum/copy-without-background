@@ -8,5 +8,32 @@
   "author": "auuruum",
   "repository": "github:auuruum/copy-without-background",
   "packageManager": "pnpm@12.25.1",
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "lint": "oxlint --deny-warnings && prettier --check .",
+    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3 --self-hosted",
+    "format": "prettier --write .",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "wxt build && playwright test",
+    "icons": "node scripts/icons.ts",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "oxlint": "1.97.0",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "web-ext": "10.9.0",
+    "wxt": "0.21.5"
+  }
 }
