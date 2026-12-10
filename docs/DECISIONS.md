@@ -144,3 +144,24 @@ Each is verified in the milestone that first depends on it: clipboard → M6, ke
 - **Fixtures are synthetic** (`scripts/models/golden-reference.py`, seeded PIL drawings: sphere, mug, star, figure, table scene; 333×500 up to 1600×900), so no image licensing is involved. Only one fixture has noise: noise doesn't compress, and the fixtures total ~420 KB.
 - **`fetch-models`** caches in `.cache/models` and copies to `public/models/` (both gitignored). It runs from `postinstall`, `dev`, `build` and `zip`; `--golden` also fetches the fp32 model from rembg's release. **Until STOP 1 the `models-v1` URL returns 404**, so it relies on the locally converted cache.
 - **pnpm `allowBuilds`**: `onnxruntime-node` and `protobufjs` install scripts are denied. ORT-node's script only downloads optional GPU binaries, and the CPU binary ships in the package.
+
+## M3: Inference engine
+
+- **Shape.** `InferenceEngine` (`src/lib/engine`) owns one dedicated module Worker (`inference-worker.js`). The worker loads ORT, picks the backend, and does pre- and post-processing, so the host thread only decodes. The host is `createLocalHost()` (`src/lib/host`): the **offscreen document** on Chromium (reason `WORKERS`, created on demand) and the **background event page** on Firefox. The background talks to it through one `HostRequest` union: runtime messaging on Chromium, a direct call on Firefox.
+- **ORT is loaded as a separate package file** (`ort/ort.bundle.min.mjs` + `ort-wasm-simd-threaded.jsep.wasm`, copied by a `build:publicAssets` hook) via `import()` from the worker, as in the spike. Bundling ORT into the worker chunk was rejected: ORT's threaded WASM starts pthread workers from its own module URL, which would then be our worker script.
+- **Backend choice** (in the worker): Force CPU → wasm; no `navigator.gpu` / no adapter / **no `shader-f16`** → wasm (with a recorded `fallbackReason`); else webgpu, reusing the probed adapter. If WebGPU session creation fails, or a run throws or returns NaN, the worker falls back to WASM once and stays there.
+- **Threads:** `crossOriginIsolated ? min(4, cores) : 1`. The Chromium manifest sets COEP `require-corp` + COOP `same-origin` (Chromium only), giving the offscreen doc 4 threads. Firefox has no cross-origin isolation for extension pages, so it uses 1 thread.
+- **Idle unload:** after each run the engine arms a 5-minute timer. When it fires, it **terminates the worker**, which frees the ORT heap and GPU buffers in one step. On Chromium the offscreen doc then messages the service worker, which **closes the document**. On Firefox the event page may then suspend.
+- **Firefox keepalive (verified):** while the engine isn't `unloaded`, the background calls `runtime.getPlatformInfo()` every 20 s. In headless Firefox 161 with a 60 s idle window, the page stayed alive the full 60 s. It suspended ~25–30 s after the unload (heartbeats stopped). Without the keepalive it would have suspended at ~30 s.
+- **Measured (640×480 fixture):**
+
+| Host                                      | Backend              | Load   | Inference (cold / warm) |
+| ----------------------------------------- | -------------------- | ------ | ----------------------- |
+| Chromium headless (Playwright), offscreen | wasm ×4 (no adapter) | 0.70 s | 2.12 / 2.07 s           |
+| Firefox 161 headless, background page     | webgpu               | 0.46 s | 0.26 / 0.22 s           |
+| Firefox 161 headless, Force CPU           | wasm ×1              | 0.37 s | 12.5 s                  |
+
+Pre-processing takes ~45 ms and post-processing ~15 ms at this size.
+
+- **`web-ext lint`: 0 errors, 3 expected warnings.** Two are `UNSAFE_VAR_ASSIGNMENT` for the computed `import()`: ours loads the packaged ORT, and ORT's own. The third is `DANGEROUS_EVAL` for a `new Function` inside ORT's emscripten glue: the CSP has no `unsafe-eval`, so that path can't run. Explain all three in the AMO reviewer notes (M9).
+- **Debug path:** the background exposes `globalThis.cwbDebug.{run,status,unload,setIdle}`, which is used by `e2e/engine.spec.ts` and handy from the background console. The e2e test runs full ISNet in the offscreen doc on the WASM fallback and checks IoU ≥ 0.98 vs the rembg reference, multi-threading, warm reuse, and that the offscreen doc closes after a 1 s idle.
