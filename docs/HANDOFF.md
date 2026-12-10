@@ -6,7 +6,7 @@ Last session: 2026-12-10 (second session).
 
 - Repo: local only (no GitHub repo yet, STOP 1 not reached). `main` has one commit: the bare scaffold.
 - Branch `docs/verify-assumptions` (not merged): `docs/DECISIONS.md` (M0 log), this file, `scripts/models/convert-isnet.py`.
-- Milestones: **M0–M4 done.** STOP 1 is done: the public repo, release `models-v1` and CI are green. Next: M5.
+- Milestones: **M0–M5 done.** STOP 1 is done: the public repo, release `models-v1` and CI are green. Next: M6.
 - Done this session:
   - ISNet WebGPU fixed: the conversion script clears MaxPool `ceil_mode`, which is a provable no-op at 1024².
   - Ran the inference spike in Firefox, Chromium and Helium; timings are in DECISIONS.
@@ -22,8 +22,8 @@ Last session: 2026-12-10 (second session).
 
 ## Next steps (in order)
 
-1. **M5**: post-processing (blur-fusion edge cleanup, PNG encode), then the real `process` host request (acquire → engine → matting → encode) behind the menu.
-2. M6 (verify clipboard) → M7 (verify Firefox signed-install host permissions) → M8 → M9 (CI license check, AMO size, sources zip) → STOP 2 → M10 → STOP 3.
+1. **M6**: outputs. Copy: Firefox `clipboard.setImageData`; Chromium in-page `ClipboardItem` plus the fallback. Download: blob URL lifecycle, Save As, uniquify. Wire the menu click to `withImage` → host `process`. Verify the clipboard.
+2. → M7 (verify Firefox signed-install host permissions) → M8 → M9 (CI license check, AMO size, sources zip) → STOP 2 → M10 → STOP 3.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 

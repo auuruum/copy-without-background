@@ -29,6 +29,9 @@ class FakeWorker implements WorkerLike {
             ok: true,
             result: { mask: new Float32Array(4), backend: 'wasm', preMs: 1, inferMs: 2, postMs: 3 },
           };
+    if (msg.type === 'run' && msg.output === 'cutout') {
+      queueMicrotask(() => this.emit('message', { data: { id: msg.id, stage: 'cleaning-edges' } }));
+    }
     queueMicrotask(() => this.emit('message', { data: reply }));
   }
 
@@ -77,7 +80,7 @@ describe('InferenceEngine', () => {
     expect(first.coldStart).toBe(true);
     expect(first.timings.loadMs).toBe(5);
     expect(second.coldStart).toBe(false);
-    expect(stages).toEqual(['loading-model', 'removing-background']);
+    expect(stages).toEqual(['loading-model', 'removing-background', 'cleaning-edges']);
     expect(workers).toHaveLength(1);
     expect(workers[0]!.received.map((m) => m.type)).toEqual(['load', 'run', 'run']);
     const load = workers[0]!.received[0]!;

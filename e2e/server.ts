@@ -9,6 +9,26 @@ export function png(width: number, height: number): Buffer {
   return PNG.sync.write(img);
 }
 
+let huge: Buffer | undefined;
+/** 6000×4000 (24 MP): a subject-like disc over a gradient. Generated once, ~1 s. */
+function hugePng(): Buffer {
+  if (huge) return huge;
+  const width = 6000;
+  const height = 4000;
+  const img = new PNG({ width, height });
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const inside = (x - 3000) ** 2 + (y - 2000) ** 2 < 1500 ** 2;
+      img.data[i] = inside ? 220 : 40 + (x >> 5);
+      img.data[i + 1] = inside ? 60 : 90 + (y >> 5);
+      img.data[i + 2] = inside ? 50 : 160;
+      img.data[i + 3] = 255;
+    }
+  }
+  return (huge = PNG.sync.write(img, { deflateLevel: 1 }));
+}
+
 export const SIZES = {
   same: [100, 80],
   cross: [120, 90],
@@ -59,6 +79,8 @@ export async function startFixtureServer(): Promise<{ server: Server; origin: st
           return send('text/plain', 'hotlinking denied', 403);
         return image('hotlink');
       }
+      case '/img/huge.png':
+        return send('image/png', hugePng());
       case '/img/vector.svg':
         return send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>');
       default: {

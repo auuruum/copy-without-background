@@ -182,3 +182,26 @@ Pre-processing takes ~45 ms and post-processing ~15 ms at this size.
 - **Limits:** max side 16384 px and max area 50 MP (~8 bytes/pixel for RGBA plus the float mask, so ~400 MB at the limit). Larger images fail with `too-large`; they're never downscaled. SVG is detected by MIME type or by sniffing `<svg` in the first 512 bytes when the type isn't a raster `image/*`.
 - **Permissions added:** `activeTab`, `scripting`, `host_permissions: ['<all_urls>']`. On a temporary Firefox install, `permissions.contains({origins: ['<all_urls>']})` is `true`. Whether a signed install grants it is still to be checked in M7.
 - **Not covered by automation:** Firefox's `targetElementId` path needs a real right-click. Covered by the manual checklist.
+
+## M5: Post-processing
+
+- **Everything after inference runs in the worker:**
+  1. upscale the mask (`toMask`, M2);
+  2. blur-fusion decontamination (`src/lib/matting`);
+  3. PNG encode with `OffscreenCanvas.convertToBlob`.
+
+  The worker reports a `cleaning-edges` stage before step 2, and the host gets a PNG `Blob` back. `output: 'mask'` skips steps 2–3, for the debug path.
+
+- **Blur fusion is a straight port of the paper's two-pass reference** (`FB_blur_fusion_foreground_estimator_2`, windows 90 then 6, ε = 1e-5). It uses box blurs with an odd window of `2·⌊r/2⌋+1` and in-bounds averaging at the borders (cv2 reflects there instead). **Checked against the reference Python/cv2 code** on the synthetic scene: band error 0.2136 → 0.0247 with a 20 px transition, which the test requires to be < 0.04. With a 60 px transition the reference gets 0.0940 and the port matches it; there's a test for that. Opaque pixels keep their color exactly.
+- **Memory:** one channel at a time with 5 float buffers (~20 B/px). 6000×4000 in Node: 2.1 s, 750 MB RSS including the inputs.
+- **PNG encode:** the straight-alpha RGBA goes through `putImageData`. Canvas stores premultiplied pixels internally, so very low alphas lose some color precision. That's invisible in practice, and much faster than a JS PNG encoder.
+- **6000×4000 (done-when), measured:**
+
+| Browser              | Backend | Decode | Pre    | Inference | Mask upscale | Matting | Encode |
+| -------------------- | ------- | ------ | ------ | --------- | ------------ | ------- | ------ |
+| Chromium headless    | wasm ×4 | 0.93 s | 0.29 s | 2.07 s    | 0.14 s       | 2.16 s  | 0.04 s |
+| Firefox 161 headless | webgpu  | 0.93 s | 0.59 s | 0.27 s    | 0.26 s       | 2.27 s  | 0.08 s |
+
+Matting dominates on GPU, so it's the WebGPU candidate (TODO).
+
+- Visual check on the golden fixtures, composited over a checkerboard: clean edges, no background halo.
