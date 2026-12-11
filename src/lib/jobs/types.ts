@@ -28,6 +28,8 @@ export type JobCommand = 'close' | 'download' | 'copied';
 export const TOAST_UPDATE = 'cwb-toast-update';
 /** Toast or popup → background. */
 export const JOB_COMMAND = 'cwb-job-command';
+/** Toast → background port, open while the toast shows unfinished jobs. */
+export const TOAST_PORT = 'cwb-toast';
 /** Popup → background: the jobs of a tab. */
 export const TAB_JOBS = 'cwb-tab-jobs';
 

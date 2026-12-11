@@ -145,13 +145,36 @@ describe('JobQueue', () => {
     expect(deps.cancelRunning).toHaveBeenCalledWith(runs[1]!.job.id);
     expect(queue.jobsForTab(2)).toEqual([]);
   });
+
+  it('is busy while jobs wait or run; navigation drops only failed rows', async () => {
+    const { queue, runs, stages } = setup();
+    expect(queue.busy).toBe(false);
+    queue.enqueue(target(), 'download', 'a');
+    queue.enqueue(target(), 'copy', 'b');
+    queue.enqueue(target(), 'download', 'c');
+    expect(queue.busy).toBe(true);
+    runs[0]!.reject(new Error('404'));
+    await vi.advanceTimersByTimeAsync(0);
+    runs[1]!.resolve('copy-failed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stages()).toEqual(['a:error', 'b:copy-failed', 'c:fetching']);
+
+    queue.navigated(1);
+    queue.rerender(1);
+    expect(stages()).toEqual(['b:copy-failed', 'c:fetching']);
+    runs[2]!.resolve('saved');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queue.busy).toBe(false);
+  });
 });
 
 describe('errorMessageKey', () => {
   it('maps pipeline codes and leaves unknown errors generic', () => {
     expect(errorMessageKey(new PipelineError('blocked'))).toBe('errorBlocked');
     expect(errorMessageKey(new PipelineError('svg'))).toBe('errorSvg');
-    expect(errorMessageKey(new Error('Result expired'))).toBe('errorExpired');
+    expect(errorMessageKey(new PipelineError('expired'))).toBe('errorExpired');
+    expect(errorMessageKey(new PipelineError('cancelled'))).toBe('errorUnknown');
+    expect(errorMessageKey(new Error('Result expired'))).toBe('errorUnknown');
     expect(errorMessageKey('weird')).toBe('errorUnknown');
   });
 });

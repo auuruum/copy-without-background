@@ -53,6 +53,11 @@ function createRow(doc: Document, id: string, t: Translate, handlers: RowHandler
   close.textContent = '✕';
   close.addEventListener('click', () => handlers.command(id, 'close'));
   row.append(icon, text, close);
+  row.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    handlers.command(id, 'close');
+  });
   return row;
 }
 
@@ -73,8 +78,27 @@ function updateRow(row: HTMLElement, job: JobView, t: Translate): void {
   q('.close').title = label;
 }
 
-/** Brings `list` in line with `jobs`, keeping existing rows (and their focus) in place. */
+/** Whether keyboard focus can stay on `node`: still in the list and not inside a hidden part. */
+const canHoldFocus = (list: HTMLElement, node: Element) => list.contains(node) && !node.closest('[hidden]');
+
+/**
+ * Brings `list` in line with `jobs`, keeping existing rows (and their focus) in place. If the focused
+ * button disappears (its row closed, or the button got hidden), focus moves to the close button of
+ * the row now in the same place, so keyboard users don't land back at the top of the page.
+ */
 export function syncRows(list: HTMLElement, jobs: JobView[], t: Translate, handlers: RowHandlers): void {
+  const focused = (list.getRootNode() as Document | ShadowRoot).activeElement;
+  const focusedRow = focused && list.contains(focused) ? focused.closest<HTMLElement>('.row') : null;
+  const focusedIndex = focusedRow ? Array.from(list.children).indexOf(focusedRow) : -1;
+  syncRowElements(list, jobs, t, handlers);
+  if (!focused || focusedIndex < 0 || canHoldFocus(list, focused)) return;
+  const row = focusedRow!.isConnected
+    ? focusedRow!
+    : list.children[Math.min(focusedIndex, list.children.length - 1)];
+  row?.querySelector<HTMLElement>('.close')?.focus();
+}
+
+function syncRowElements(list: HTMLElement, jobs: JobView[], t: Translate, handlers: RowHandlers): void {
   const doc = list.ownerDocument;
   const existing = new Map<string, HTMLElement>();
   for (const row of Array.from(list.children) as HTMLElement[]) existing.set(row.dataset.id!, row);

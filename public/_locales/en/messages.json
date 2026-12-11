@@ -89,8 +89,14 @@
   "errorDownload": {
     "message": "The file couldn't be saved"
   },
+  "errorClipboard": {
+    "message": "Couldn't copy to the clipboard. Please try again"
+  },
   "errorExpired": {
     "message": "The result expired. Please try again"
+  },
+  "errorInterrupted": {
+    "message": "Background removal was interrupted. Please try again"
   },
   "errorUnknown": {
     "message": "Something went wrong. Please try again"

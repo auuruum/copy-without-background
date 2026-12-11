@@ -16,7 +16,10 @@ export async function copyFromHost(portName: string): Promise<CopyResult> {
     const port = runtime.connect({ name: portName });
     const parts: Uint8Array<ArrayBuffer>[] = [];
     port.onMessage.addListener((message: { chunk?: string; done?: boolean; error?: string }) => {
-      if (message.error) reject(new Error(message.error));
+      if (message.error) {
+        reject(new Error(message.error));
+        port.disconnect();
+      }
       if (message.chunk) {
         const text = atob(message.chunk);
         const bytes = new Uint8Array(text.length);

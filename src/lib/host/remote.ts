@@ -5,7 +5,7 @@ import { OFFSCREEN_IDLE, OFFSCREEN_TARGET, type HostRequest, type HostResponse }
 const OFFSCREEN_PATH = '/offscreen.html';
 let creating: Promise<void> | undefined;
 
-async function hasOffscreen(): Promise<boolean> {
+export async function hasOffscreen(): Promise<boolean> {
   const contexts = await browser.runtime.getContexts({
     contextTypes: [browser.runtime.ContextType.OFFSCREEN_DOCUMENT],
   });
@@ -31,15 +31,18 @@ export async function callOffscreenHost<T>(request: HostRequest): Promise<T> {
     !(await hasOffscreen())
   ) {
     // Nothing loaded; answer without spinning up the document.
-    if (request.type === 'status') return { state: 'unloaded', idleMs: DEFAULT_IDLE_MS } as T;
+    if (request.type === 'status') return { state: 'unloaded', idleMs: DEFAULT_IDLE_MS, results: 0 } as T;
     return null as T;
   }
-  await ensureOffscreen();
-  const response = (await browser.runtime.sendMessage({
-    target: OFFSCREEN_TARGET,
-    request,
-  })) as HostResponse<T>;
-  if (!response) throw new Error('No response from the offscreen document');
+  let response: HostResponse<T> | undefined;
+  try {
+    await ensureOffscreen();
+    response = (await browser.runtime.sendMessage({ target: OFFSCREEN_TARGET, request })) as HostResponse<T>;
+  } catch (error) {
+    // The document was closed or crashed while the request was in flight.
+    throw new PipelineError('interrupted', String(error));
+  }
+  if (!response) throw new PipelineError('interrupted', 'No response from the offscreen document');
   if (!response.ok)
     throw response.code ? new PipelineError(response.code, response.error) : new Error(response.error);
   return response.value;
