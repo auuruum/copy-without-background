@@ -1,9 +1,10 @@
 import { withImage, type ClickTarget } from '@/lib/acquire';
-import { keepAliveWhile } from '@/lib/host/keepalive';
+import { createKeepAlive } from '@/lib/host/keepalive';
 import { createLocalHost } from '@/lib/host/local';
-import type { Backend, EngineStage } from '@/lib/engine/engine';
+import type { Backend, EngineStage, InferenceEngine } from '@/lib/engine/engine';
 import {
   HOST_STAGE,
+  PNG_PORT_PREFIX,
   type AcquireResult,
   type DebugRunResult,
   type HostStageMessage,
@@ -12,7 +13,7 @@ import {
   type ProcessResult,
   type StoredBlobUrl,
 } from '@/lib/host/protocol';
-import { callOffscreenHost, listenForOffscreenIdle } from '@/lib/host/remote';
+import { callOffscreenHost, hasOffscreen, listenForOffscreenIdle } from '@/lib/host/remote';
 import { errorMessageKey } from '@/lib/jobs/errors';
 import { imageName } from '@/lib/jobs/name';
 import { CancelledError, JobQueue, type ExecuteResult, type JobContext } from '@/lib/jobs/queue';
@@ -51,6 +52,9 @@ async function recordRun(result: ProcessResult): Promise<void> {
 export default defineBackground(() => {
   // Firefox: this event page is the inference host. Chromium: the offscreen document is.
   let callHost: CallHost;
+  // Firefox only: the event page hosts the model, so it stays alive while the model is loaded.
+  let localEngine: InferenceEngine | undefined;
+  const keepAlive = createKeepAlive(() => (localEngine && localEngine.state !== 'unloaded') || queue.busy);
   if (import.meta.env.FIREFOX) {
     const host = createLocalHost({
       onStage: (jobId, stage, backend) => onHostStage(jobId, stage, backend),
@@ -61,10 +65,8 @@ export default defineBackground(() => {
           'png',
         ),
     });
-    keepAliveWhile(
-      () => host.engine.state !== 'unloaded',
-      (listener) => host.engine.onStateChange(listener),
-    );
+    localEngine = host.engine;
+    localEngine.onStateChange(keepAlive);
     callHost = (request) => host.handle(request) as Promise<never>;
   } else {
     listenForOffscreenIdle();
@@ -93,13 +95,16 @@ export default defineBackground(() => {
   const feedback = createFeedback();
   const queue = new JobQueue({
     execute,
-    render: feedback.render,
+    render: (tabId, jobs) => {
+      feedback.render(tabId, jobs);
+      keepAlive();
+    },
     cancelRunning: (jobId) => void callHost({ type: 'cancel', jobId }).catch(() => undefined),
     release: (jobId) => void callHost({ type: 'release', jobId }).catch(() => undefined),
     downloadResult: async (jobId) => {
       const { blobUrl, filename } = await callHost<StoredBlobUrl>({ type: 'blob-url', jobId });
       const download = await downloadPng(blobUrl, filename, await askWhereToSave.getValue());
-      await callHost({ type: 'release', jobId });
+      await callHost({ type: 'release', jobId }).catch(() => undefined);
       checkDownload(download);
     },
     describeError: (error) => browser.i18n.getMessage(errorMessageKey(error) as never),
@@ -134,7 +139,20 @@ export default defineBackground(() => {
     feedback.forget(tabId);
   });
   browser.tabs.onUpdated.addListener((tabId, change) => {
-    if (change.status === 'loading') feedback.reset(tabId);
+    if (change.status === 'loading') {
+      feedback.reset(tabId);
+      queue.navigated(tabId);
+    } else if (change.status === 'complete') {
+      // Running jobs survive navigation: show their rows in the new document.
+      queue.rerender(tabId);
+    }
+  });
+  // The toast holds a TOAST_PORT while it shows unfinished jobs: when this context dies (extension
+  // reload, crash) the port disconnects and the toast marks those rows as interrupted. PNG ports are
+  // the offscreen document's; answer them only when that document is gone, or the page would wait forever.
+  browser.runtime.onConnect.addListener(async (port) => {
+    if (port.name.startsWith(PNG_PORT_PREFIX) && !import.meta.env.FIREFOX && !(await hasOffscreen()))
+      port.postMessage({ error: 'Result expired' });
   });
 
   // Debug hooks for e2e tests and manual timing checks from the background console.

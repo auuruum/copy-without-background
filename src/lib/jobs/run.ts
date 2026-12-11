@@ -7,6 +7,10 @@ import type { ActiveStage } from './types';
 
 export type CallHost = <T>(request: HostRequest) => Promise<T>;
 
+/** Frees a stored result. Best effort: a failure here must not fail a job that already succeeded. */
+const release = (callHost: CallHost, jobId: string) =>
+  callHost({ type: 'release', jobId }).catch(() => undefined);
+
 export interface JobOutcome {
   jobId: string;
   action: OutputAction;
@@ -40,14 +44,14 @@ export async function runJob(
   try {
     hooks.checkpoint?.();
   } catch (error) {
-    await callHost({ type: 'release', jobId });
+    await release(callHost, jobId);
     throw error;
   }
 
   if (action === 'download') {
     hooks.setStage?.('saving');
     outcome.download = await downloadPng(result.blobUrl!, result.filename, await askWhereToSave.getValue());
-    await callHost({ type: 'release', jobId });
+    await release(callHost, jobId);
   } else if (result.copied) {
     outcome.copied = true;
   } else {
@@ -55,7 +59,7 @@ export async function runJob(
     const copy = await copyInPage(target, jobId);
     outcome.copied = copy.ok;
     outcome.copyError = copy.error;
-    if (copy.ok) await callHost({ type: 'release', jobId });
+    if (copy.ok) await release(callHost, jobId);
   }
   return outcome;
 }

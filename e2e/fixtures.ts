@@ -5,13 +5,21 @@ import path from 'node:path';
 
 const extensionPath = path.resolve('.output/chrome-mv3');
 
-export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; downloadDir: string }>({
+export const test = base.extend<{
+  profileDir: string;
+  context: BrowserContext;
+  serviceWorker: Worker;
+  downloadDir: string;
+}>({
   // oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructuring pattern here
   downloadDir: async ({}, use) => {
     await use(mkdtempSync(path.join(tmpdir(), 'cwb-downloads-')));
   },
-  context: async ({ downloadDir }, use) => {
-    const profile = mkdtempSync(path.join(tmpdir(), 'cwb-profile-'));
+  // oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructuring pattern here
+  profileDir: async ({}, use) => {
+    await use(mkdtempSync(path.join(tmpdir(), 'cwb-profile-')));
+  },
+  context: async ({ downloadDir, profileDir: profile }, use) => {
     mkdirSync(path.join(profile, 'Default'));
     writeFileSync(
       path.join(profile, 'Default', 'Preferences'),

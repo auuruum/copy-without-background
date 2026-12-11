@@ -64,7 +64,18 @@ export function createLocalHost(hooks: HostHooks = {}) {
     notifyIfIdle();
   }
 
-  async function process(
+  /** A cancelled job always ends as `cancelled`, whatever else went wrong, and leaves no state behind. */
+  async function process(...args: Parameters<typeof processJob>): Promise<ProcessResult> {
+    const jobId = args[0];
+    try {
+      return await processJob(...args);
+    } catch (error) {
+      throwIfCancelled(jobId);
+      throw error;
+    }
+  }
+
+  async function processJob(
     jobId: string,
     source: ImageSource,
     modelId: string,
@@ -110,9 +121,14 @@ export function createLocalHost(hooks: HostHooks = {}) {
       stored.blobUrl = URL.createObjectURL(png);
       result.blobUrl = stored.blobUrl;
     } else if (hooks.writeClipboard) {
-      await hooks.writeClipboard(png);
+      try {
+        await hooks.writeClipboard(png);
+      } catch (error) {
+        throw new PipelineError('clipboard', String(error));
+      } finally {
+        release(jobId);
+      }
       result.copied = true;
-      release(jobId);
     }
     return result;
   }
@@ -148,11 +164,15 @@ export function createLocalHost(hooks: HostHooks = {}) {
         return null;
       case 'cancel':
         if (results.has(request.jobId)) release(request.jobId);
-        else cancelled.add(request.jobId);
+        else {
+          // Consumed at the job's next stage boundary; the timer covers jobs that never reach one.
+          cancelled.add(request.jobId);
+          setTimeout(() => cancelled.delete(request.jobId), RESULT_TTL_MS);
+        }
         return null;
       case 'blob-url': {
         const stored = results.get(request.jobId);
-        if (!stored) throw new Error('Result expired');
+        if (!stored) throw new PipelineError('expired');
         stored.blobUrl ??= URL.createObjectURL(stored.png);
         return { blobUrl: stored.blobUrl, filename: stored.filename } satisfies StoredBlobUrl;
       }

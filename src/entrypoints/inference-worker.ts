@@ -95,7 +95,12 @@ async function infer(
   const tensor = outputs[model.outputName]!;
   const data = tensor.data as Float32Array;
   // A broken GPU driver can produce garbage instead of failing; treat NaN as an error.
-  for (const v of data) if (Number.isNaN(v)) throw new Error('Model output contains NaN');
+  for (const v of data) {
+    if (Number.isNaN(v)) {
+      tensor.dispose();
+      throw new Error('Model output contains NaN');
+    }
+  }
   return { data, dispose: () => tensor.dispose() };
 }
 

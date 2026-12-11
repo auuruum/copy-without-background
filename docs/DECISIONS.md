@@ -247,3 +247,25 @@ Matting dominates on GPU, so it's the WebGPU candidate (TODO).
 - **Firefox signed-install host permissions: still OPEN.** This needs a signed build (M9, after STOP 2). The popup banner covers the case where access is missing.
 - **e2e focus:** Playwright makes every page report focus. The copy-fallback test turns this off with CDP `Emulation.setFocusEmulationEnabled(false)` and then switches tabs, which really blurs the page.
 - **Not covered by e2e:** the Firefox toast and badge. Playwright can't load Firefox extensions, so they're on the manual checklist.
+
+## M8: Hardening
+
+- **Every failure has a code.** `PipelineError` gained `clipboard` (Firefox `setImageData` failed), `expired` (the stored result is gone) and `interrupted` (the offscreen document closed or didn't answer mid-request). `errorMessageKey` maps codes only and no longer matches message text. Anything without a code shows the generic "Something went wrong". A unit test checks that every code has an English message.
+- **Final vs retryable errors.** Only `blocked`, `not-found`, `http`, `network` and `decode` move on to the next fetch route, because another route can fix them (cookies, Referer, a canvas copy). Everything else stops the chain, so a clipboard failure no longer reruns the whole job twice. This logic lives in one place: `isFinalError`.
+- **Cancel always wins.** If a cancelled job also fails (for example its fetch errors), the host reports `cancelled`, not the error. Cancel marks for jobs that never reach a stage boundary expire with the result TTL (10 min). Before this, they stayed in memory for good.
+- **Releasing a result is best effort.** A failed `release` after a successful copy or download doesn't fail the job.
+- **Navigation:** jobs keep running across navigation. On `loading`, the tab's failed rows are dropped, because they belonged to the old page. `copy-failed` rows stay, since their result is still usable. On `complete`, the tab's rows are sent again, which injects the toast into the new document. Rejected: cancelling jobs on navigation. Downloads are still wanted after you leave the page.
+- **Tab close:** the tab's jobs are dropped and a running job is cancelled in the host, so nothing is saved and nothing is stored (covered by e2e).
+- **Background lifetime:** `createKeepAlive` calls `runtime.getPlatformInfo()` every 20 s while any job is queued or running, on both browsers. On Firefox it also does this while the model is loaded, because the event page is the host. Before this, Chromium relied only on stage messages, and those don't come during a long CPU inference.
+- **Extension reload or update mid-job:** while the toast shows unfinished jobs, it holds a `cwb-toast` port to the background. When the port disconnects, the unfinished rows turn into "interrupted" errors. An orphaned toast (no extension context) still closes rows locally, and its i18n strings are cached up front, because `i18n` stops working once the context is gone. A re-injected toast removes any `<cwb-toast>` left behind by an orphaned copy.
+  - Ports reach every extension context that listens. The offscreen document ignores `cwb-toast` ports without disconnecting, because disconnecting one receiver closes the port for the sender. The service worker answers `cwb-png:` ports with "expired" when no offscreen document exists, so Click to copy doesn't hang.
+  - e2e covers the interrupted row and closing it. It can't cover the reloaded copy taking over: Chromium blocks an extension loaded with `--load-extension` after `runtime.reload()`. That's on the manual checklist.
+- **Toast accessibility:** the list is `role="status"` + `aria-live="polite"`, and the buttons are native `<button>`s with labels. The toast never takes focus. If the focused button goes away (its row closed or auto-hid, or the copy buttons were hidden), focus moves to the ✕ of the row now in that place. This means keyboard users don't land back at the top of the page. **Escape** on a row closes it.
+- **Leaks:**
+  - The worker disposes its output tensor on the NaN path too.
+  - Bitmaps are closed in `finally`.
+  - Object URLs are revoked on release or TTL.
+  - The queue, the feedback queues and the cancel marks are all bounded.
+- **Soak test:** 20 × 1600×900 downloads in a row in headless Chromium (WASM). It sums `VmRSS` of every process started with the test profile, read from `/proc` (Linux only). Measured: 2.32–2.53 GiB, flat after the first job. The test requires jobs 16–20 to stay within 100 MiB of the warm level (jobs 4–6). Measured: they peak at 2407 MiB, below the warm peak of 2433 MiB.
+  - Rejected: `performance.measureUserAgentSpecificMemory()` in the offscreen document. It waits for a GC, about 60 s per call even with `ForceEagerMeasureMemory`.
+  - Rejected: `performance.memory`, which misses the worker's WASM heap.

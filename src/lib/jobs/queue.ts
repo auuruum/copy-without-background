@@ -90,6 +90,26 @@ export class JobQueue {
     return this.#jobs.size;
   }
 
+  /** Whether any job is waiting or running. */
+  get busy(): boolean {
+    return [...this.#jobs.values()].some((j) => isActive(j.view.stage));
+  }
+
+  /**
+   * The tab started loading a new document. Jobs keep running and show up in the new page; failed
+   * rows belonged to the old page and are dropped. `copy-failed` rows stay: their result is still usable.
+   */
+  navigated(tabId: number): void {
+    for (const job of this.#jobs.values()) {
+      if (job.target.tabId === tabId && job.view.stage === 'error') this.#jobs.delete(job.view.id);
+    }
+  }
+
+  /** Sends the tab's rows again, e.g. to a freshly loaded document. */
+  rerender(tabId: number): void {
+    if (this.jobsForTab(tabId).length) this.#render(tabId);
+  }
+
   command(jobId: string, command: JobCommand): void {
     const job = this.#jobs.get(jobId);
     if (!job) return;

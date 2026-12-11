@@ -80,6 +80,11 @@ export async function startFixtureServer(): Promise<{ server: Server; origin: st
           return send('text/plain', 'hotlinking denied', 403);
         return image('hotlink');
       }
+      case '/img/table.png':
+        return send(
+          'image/png',
+          readFileSync(new URL('../tests/golden/fixtures/table-1600x900.png', import.meta.url)),
+        );
       case '/img/ball.png':
         return send(
           'image/png',
@@ -87,6 +92,10 @@ export async function startFixtureServer(): Promise<{ server: Server; origin: st
         );
       case '/img/huge.png':
         return send('image/png', hugePng());
+      case '/img/forbidden.png':
+        return send('text/plain', 'forbidden', 403);
+      case '/img/broken.png':
+        return send('image/png', Buffer.from('this is not a png'));
       case '/img/vector.svg':
         return send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>');
       default: {

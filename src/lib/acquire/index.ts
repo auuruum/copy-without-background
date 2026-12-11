@@ -1,5 +1,5 @@
 import { pickLargestSource } from '../image/srcset';
-import { PipelineError, errorCode } from '../pipeline/errors';
+import { PipelineError, isFinalError } from '../pipeline/errors';
 import { captureInPage, describeTarget, fetchInPage, type PageFetchResult } from './page';
 
 /** What the context menu tells us about the click. */
@@ -46,15 +46,10 @@ export async function resolveImageUrl(target: ClickTarget): Promise<string> {
   return (info && pickLargestSource(info)) ?? target.srcUrl;
 }
 
-const isFinal = (error: unknown) => {
-  const code = errorCode(error);
-  return code === 'svg' || code === 'too-large' || code === 'engine' || code === 'cancelled';
-};
-
 /**
  * Runs `use` on the image, trying in order: the extension's own fetch (host permissions, no CORS),
  * a fetch from inside the page (Referer + cookies; the only way to read `blob:` URLs), and drawing
- * the loaded `<img>` to a canvas. Errors that another route can't fix (SVG, too large) stop the chain.
+ * the loaded `<img>` to a canvas. Errors that another route can't fix (SVG, too large, engine…) stop the chain.
  */
 export async function withImage<T>(
   target: ClickTarget,
@@ -67,7 +62,7 @@ export async function withImage<T>(
     try {
       return { value: await use(source), via, url };
     } catch (error) {
-      if (isFinal(error)) throw error;
+      if (isFinalError(error)) throw error;
       firstError ??= error;
       return undefined;
     }

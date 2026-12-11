@@ -42,6 +42,7 @@ browser.runtime.onMessage.addListener(
 // A page script copying a result streams the PNG directly from here, in base64 chunks: runtime
 // messages are JSON-serialized and capped at 64 MB, and a photo-sized PNG can exceed that as base64.
 browser.runtime.onConnect.addListener(async (port) => {
+  // The toast's port is for the service worker. Don't disconnect it: that would close it for both.
   if (!port.name.startsWith(PNG_PORT_PREFIX)) return;
   const png = host.result(port.name.slice(PNG_PORT_PREFIX.length));
   if (!png) {
