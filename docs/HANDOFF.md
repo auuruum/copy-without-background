@@ -5,7 +5,7 @@ Last session: 2026-12-12.
 ## State
 
 - Repo: public at `github.com/auuruum/copy-without-background`. Work goes through PRs into `main`, and CI must be green.
-- Milestones: **M0–M7 done** (STOP 1 done). **M8 on branch `feat/hardening`** (all checks green locally, PR not opened yet). Next: M9.
+- Milestones: **M0–M7 done** (STOP 1 done). **M8 on branch `feat/hardening`** (all checks green locally, PR open). Next: M9.
 - M8 (hardening): error codes for every failure path, cancel-wins, keepalive while jobs run, navigation, tab close and extension reload mid-job, toast focus and Escape, and a 20-image soak test. Details are in DECISIONS M8.
 - M7 (UI): the background job queue, the in-page toast (`/toast.js`, shadow DOM), the badge fallback, the copy fallback (toast and popup), and the popup. Details are in DECISIONS M7. Screenshots are in `docs/screenshots/` (regenerate with `UPDATE_SCREENSHOTS=1 pnpm exec playwright test e2e/ui.spec.ts`).
 - Not verified yet: the Firefox toast and badge at runtime (there's no Playwright support), the Chromium WebGPU enable steps, and Firefox signed-install host permissions (needs M9 signing).
@@ -20,7 +20,7 @@ Last session: 2026-12-12.
 
 ## Next steps (in order)
 
-1. Open the M8 PR and merge it when CI is green. The owner still has to check the Firefox toast, badge and extension reload by hand (manual checklist in TESTING).
+1. Merge the M8 PR once CI is green. The owner tried the build in their own Firefox (temporary add-on, 2026-12-12) and reported it works.
 2. → M9 (CI license check, AMO size, sources zip, Firefox host permissions on a signed install) → STOP 2 → M10 → STOP 3.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
