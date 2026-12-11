@@ -1,16 +1,13 @@
 # Session handoff (resume here)
 
-Last session: 2026-12-10 (second session).
+Last session: 2026-12-11.
 
 ## State
 
-- Repo: local only (no GitHub repo yet, STOP 1 not reached). `main` has one commit: the bare scaffold.
-- Branch `docs/verify-assumptions` (not merged): `docs/DECISIONS.md` (M0 log), this file, `scripts/models/convert-isnet.py`.
-- Milestones: **M0–M6 done.** STOP 1 is done: the public repo, release `models-v1` and CI are green. Next: M7.
-- Done this session:
-  - ISNet WebGPU fixed: the conversion script clears MaxPool `ceil_mode`, which is a provable no-op at 1024².
-  - Ran the inference spike in Firefox, Chromium and Helium; timings are in DECISIONS.
-  - Picked the ORT build: JSEP.
+- Repo: public at `github.com/auuruum/copy-without-background`. Work goes through PRs into `main`, and CI must be green.
+- Milestones: **M0–M7 done** (STOP 1 done). Next: M8.
+- M7 (UI): the background job queue, the in-page toast (`/toast.js`, shadow DOM), the badge fallback, the copy fallback (toast and popup), and the popup. Details are in DECISIONS M7. Screenshots are in `docs/screenshots/` (regenerate with `UPDATE_SCREENSHOTS=1 pnpm exec playwright test e2e/ui.spec.ts`).
+- Not verified yet: the Firefox toast and badge at runtime (there's no Playwright support), the Chromium WebGPU enable steps, and Firefox signed-install host permissions (needs M9 signing).
 - Local model cache `.cache/models/` (gitignored):
   - `isnet-general-use.onnx` (fp32, rembg) sha256 `60920e99…0d964a`
   - `isnet-general-use-fp16.onnx` sha256 `0c086628…8731c1` (with the MaxPool fix)
@@ -22,8 +19,13 @@ Last session: 2026-12-10 (second session).
 
 ## Next steps (in order)
 
-1. **M7**: UI. Toast with queue, cancel, CPU line and the Chromium copy fallback; badge on restricted pages; popup. Verify Firefox signed-install host permissions. The BiRefNet popup flow is deferred (TODO).
-2. → M8 → M9 (CI license check, AMO size, sources zip) → STOP 2 → M10 → STOP 3.
+1. **M8**: hardening.
+   - A tested error message for every failure path.
+   - Toast a11y: focus behavior, keyboard.
+   - Navigation, tab close and extension reload mid-job.
+   - Leaks, and a 20-image soak test.
+   - A Firefox runtime check of the toast and badge.
+2. → M9 (CI license check, AMO size, sources zip, Firefox host permissions on a signed install) → STOP 2 → M10 → STOP 3.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 

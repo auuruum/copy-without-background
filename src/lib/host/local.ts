@@ -1,10 +1,11 @@
 import type { ImageSource } from '../acquire';
-import { InferenceEngine, type EngineStage, type WorkerLike } from '../engine/engine';
+import { InferenceEngine, type Backend, type EngineStage, type WorkerLike } from '../engine/engine';
 import { DEFAULT_MODEL_ID, getModel } from '../models';
 import { PipelineError, errorCode } from '../pipeline/errors';
 import { loadImage } from '../pipeline/load';
 import type {
   AcquireResult,
+  StoredBlobUrl,
   DebugRunResult,
   HostRequest,
   HostStatus,
@@ -23,13 +24,14 @@ const RESULT_TTL_MS = 10 * 60_000;
 
 interface StoredResult {
   png: Blob;
+  filename: string;
   blobUrl?: string;
   timer: ReturnType<typeof setTimeout>;
 }
 
 export interface HostHooks {
   /** Stage updates for the job's UI. */
-  onStage?(jobId: string, stage: EngineStage): void;
+  onStage?(jobId: string, stage: EngineStage, backend?: Backend): void;
   /** Firefox: write the PNG to the clipboard from the host itself. */
   writeClipboard?(png: Blob): Promise<void>;
 }
@@ -42,6 +44,10 @@ export function createLocalHost(hooks: HostHooks = {}) {
     resolveUrl: (path) => browser.runtime.getURL(`/${path}` as '/'),
   });
   const results = new Map<string, StoredResult>();
+  const cancelled = new Set<string>();
+  const throwIfCancelled = (jobId: string) => {
+    if (cancelled.delete(jobId)) throw new PipelineError('cancelled');
+  };
   const idleListeners = new Set<() => void>();
   const notifyIfIdle = () => {
     if (engine.state === 'unloaded' && results.size === 0) for (const l of idleListeners) l();
@@ -54,28 +60,38 @@ export function createLocalHost(hooks: HostHooks = {}) {
     clearTimeout(stored.timer);
     if (stored.blobUrl) URL.revokeObjectURL(stored.blobUrl);
     results.delete(jobId);
+    cancelled.delete(jobId);
     notifyIfIdle();
   }
 
   async function process(
     jobId: string,
     source: ImageSource,
+    modelId: string,
     preferCpu: boolean,
     action: OutputAction,
   ): Promise<ProcessResult> {
     const t0 = performance.now();
     const { image, filename } = await loadImage(source);
     const loadImageMs = performance.now() - t0;
+    throwIfCancelled(jobId);
     const { width, height } = image;
-    const model = getModel(DEFAULT_MODEL_ID)!;
+    const model = getModel(modelId) ?? getModel(DEFAULT_MODEL_ID)!;
     const run = await engine
-      .run(image, { model, preferCpu, onStage: (stage) => hooks.onStage?.(jobId, stage) })
+      .run(image, {
+        model,
+        preferCpu,
+        onStage: (stage, backend) => {
+          if (!cancelled.has(jobId)) hooks.onStage?.(jobId, stage, backend);
+        },
+      })
       .catch((error: unknown) => {
         // Engine failures aren't about how the image was fetched: don't retry other fetch routes.
         throw errorCode(error)
           ? error
           : new PipelineError('engine', error instanceof Error ? error.message : String(error));
       });
+    throwIfCancelled(jobId);
     const png = run.png!;
     const timings = { loadImageMs, ...run.timings };
     console.info(`[cwb] ${filename} ${width}×${height} on ${run.backend}`, timings);
@@ -88,7 +104,7 @@ export function createLocalHost(hooks: HostHooks = {}) {
       timings,
       pngSize: png.size,
     };
-    const stored: StoredResult = { png, timer: setTimeout(() => release(jobId), RESULT_TTL_MS) };
+    const stored: StoredResult = { png, filename, timer: setTimeout(() => release(jobId), RESULT_TTL_MS) };
     results.set(jobId, stored);
     if (action === 'download') {
       stored.blobUrl = URL.createObjectURL(png);
@@ -126,10 +142,20 @@ export function createLocalHost(hooks: HostHooks = {}) {
   async function handle(request: HostRequest): Promise<unknown> {
     switch (request.type) {
       case 'process':
-        return process(request.jobId, request.source, request.preferCpu, request.action);
+        return process(request.jobId, request.source, request.modelId, request.preferCpu, request.action);
       case 'release':
         release(request.jobId);
         return null;
+      case 'cancel':
+        if (results.has(request.jobId)) release(request.jobId);
+        else cancelled.add(request.jobId);
+        return null;
+      case 'blob-url': {
+        const stored = results.get(request.jobId);
+        if (!stored) throw new Error('Result expired');
+        stored.blobUrl ??= URL.createObjectURL(stored.png);
+        return { blobUrl: stored.blobUrl, filename: stored.filename } satisfies StoredBlobUrl;
+      }
       case 'acquire': {
         const { image, filename, mime } = await loadImage(request.source);
         return { width: image.width, height: image.height, filename, mime } satisfies AcquireResult;
