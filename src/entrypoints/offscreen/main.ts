@@ -14,9 +14,9 @@ import {
 import { errorCode } from '@/lib/pipeline/errors';
 
 const host = createLocalHost({
-  onStage: (jobId, stage) =>
+  onStage: (jobId, stage, backend) =>
     void browser.runtime
-      .sendMessage({ type: HOST_STAGE, jobId, stage } satisfies HostStageMessage)
+      .sendMessage({ type: HOST_STAGE, jobId, stage, backend } satisfies HostStageMessage)
       .catch(() => undefined),
 });
 

@@ -25,7 +25,8 @@ export interface RunOptions {
   preferCpu: boolean;
   /** Defaults to `cutout`. */
   output?: RunOutput;
-  onStage?: (stage: EngineStage) => void;
+  /** `backend` comes with `removing-background`, once the model is loaded. */
+  onStage?: (stage: EngineStage, backend?: Backend) => void;
 }
 
 export interface RunResult {
@@ -135,7 +136,7 @@ export class InferenceEngine {
     if (coldStart) onStage?.('loading-model');
     try {
       const load = await this.load(model, preferCpu);
-      onStage?.('removing-background');
+      onStage?.('removing-background', load.backend);
       this.#setState('running');
       const request: RunRequest = { type: 'run', image, output };
       const run = (await this.#call(request, [image.data.buffer], onStage)) as RunInfo;

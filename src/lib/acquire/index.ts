@@ -48,7 +48,7 @@ export async function resolveImageUrl(target: ClickTarget): Promise<string> {
 
 const isFinal = (error: unknown) => {
   const code = errorCode(error);
-  return code === 'svg' || code === 'too-large' || code === 'engine';
+  return code === 'svg' || code === 'too-large' || code === 'engine' || code === 'cancelled';
 };
 
 /**

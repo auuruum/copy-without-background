@@ -215,3 +215,35 @@ Matting dominates on GPU, so it's the WebGPU candidate (TODO).
 - **Engine errors are final** in the fetch fallback chain: the host wraps non-pipeline engine errors as `PipelineError('engine')`.
 - **Permissions added:** `downloads`, `clipboardWrite`.
 - **Service worker lifetime (Chromium):** stage messages from the offscreen doc, and the extension API calls of each job, keep resetting the 30 s idle timer. A single run is at most ~15 s on CPU.
+
+## M7: UI
+
+- **Queue in the background** (`lib/jobs/queue.ts`). One job runs at a time, in click order, across all tabs. Each tab only sees its own rows. A job runs fetching → loading model (cold only) → removing background → cleaning edges → copying or saving. It ends as copied, saved, copy-failed or error. Host stages arrive as `cwb-host-stage` messages on Chromium and as a direct hook on Firefox.
+- **Cancel (✕):**
+  - A queued job is removed and never runs.
+  - A running job's row disappears at once, and the background sends `cancel` to the host. The host throws `PipelineError('cancelled')` after the image loads and again after inference. If the result already exists, the host releases it, and the background also checks before output. Inference can't be interrupted mid-run, so a cancelled run still finishes in the worker, and its result is thrown away.
+  - `cancelled` is final in the fetch fallback chain.
+- **Toast:** an unlisted script, `/toast.js`, is injected on demand with `scripting.executeScript({ files })` into the tab's top frame. It is injected only when a job starts in that tab.
+  - It renders in an open shadow root on a `<cwb-toast>` element. The host element's position and z-index are inline `!important` styles.
+  - The background pushes the tab's full job list, so updates are idempotent, and the toast acks each update. A missing ack means the toast is gone after a navigation, so the background re-injects it.
+  - If injection fails, the tab switches to **badge** mode (`…` / `✓` / `!`, scoped to the tab). The error text goes into the action title.
+  - Success rows auto-hide after 4 s; errors stay until closed. Colors follow `prefers-color-scheme`. Under `prefers-reduced-motion` the spinner and the slide-in animation are off.
+  - Open vs closed shadow root: open makes the e2e tests simple, and isolation is the same. Rejected: the `popover` top layer, which adds complexity for rare full-screen pages.
+- **CPU line:** a moving average of measured WASM processing time per image (`local:cpuJobMs`; model load excluded), with a default of 15 s before the first measurement.
+  - It is shown on every unfinished row once the host reports `wasm` (the `removing-background` stage carries the backend).
+  - It is predicted at enqueue time when Force CPU is on or the last job ran on WASM.
+- **Copy fallback (Chromium):**
+  - A `copy-failed` row offers **Click to copy**: the toast streams the PNG over the same `cwb-png:` port and writes the clipboard inside the click handler, so it has a user gesture. It also offers **Download instead**: the host's new `blob-url` request, then a normal download.
+  - On restricted pages there is no toast, so the **popup** lists the tab's jobs with the same buttons. The popup is a focused extension page and can write the clipboard itself.
+- **Popup** (plain TS):
+  - **Model:** a radio list. ISNet only, since BiRefNet-lite and its download flow are deferred. `local:selectedModel` is wired through to the host.
+  - **Acceleration status:** the last job's backend (`session:lastBackend`). Before any job, it probes `requestAdapter()` + `shader-f16` from the popup, the same test the worker uses. Toggling Force CPU clears the stale last backend.
+  - **Settings:** Auto / Force CPU, and Ask where to save.
+  - **Footer:** version and repo link.
+  - **Firefox:** a banner with `permissions.request` if `<all_urls>` isn't granted.
+- **WebGPU enable steps:**
+  - Firefox (`about:config` → `dom.webgpu.enabled`): CONFIRMED in M0.
+  - Chromium (`#enable-unsafe-webgpu`, `#enable-vulkan`, check `chrome://gpu`): **OPEN**. This is the commonly documented Linux recipe, but it hasn't been tried here, because Helium had WebGPU on by default.
+- **Firefox signed-install host permissions: still OPEN.** This needs a signed build (M9, after STOP 2). The popup banner covers the case where access is missing.
+- **e2e focus:** Playwright makes every page report focus. The copy-fallback test turns this off with CDP `Emulation.setFocusEmulationEnabled(false)` and then switches tabs, which really blurs the page.
+- **Not covered by e2e:** the Firefox toast and badge. Playwright can't load Firefox extensions, so they're on the manual checklist.

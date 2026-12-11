@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Copy Without Background</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icon/32.png" width="24" height="24" alt="" />
+        <h1 data-i18n="extName"></h1>
+      </header>
+
+      <section id="permission" class="banner" hidden>
+        <p data-i18n="permissionText"></p>
+        <button type="button" id="grant" data-i18n="permissionGrant"></button>
+      </section>
+
+      <section id="jobs" hidden>
+        <h2 data-i18n="popupThisTab"></h2>
+        <div class="rows" role="status" aria-live="polite"></div>
+      </section>
+
+      <section aria-labelledby="model-heading">
+        <h2 id="model-heading" data-i18n="popupModel"></h2>
+        <div id="models" role="radiogroup" aria-labelledby="model-heading"></div>
+      </section>
+
+      <section aria-labelledby="accel-heading">
+        <h2 id="accel-heading" data-i18n="popupAcceleration"></h2>
+        <p id="accel-status" class="status"></p>
+        <p id="accel-reason" class="hint" hidden></p>
+        <div class="choices" role="radiogroup" aria-labelledby="accel-heading">
+          <label><input type="radio" name="accel" value="auto" /> <span data-i18n="accelAuto"></span></label>
+          <label
+            ><input type="radio" name="accel" value="cpu" /> <span data-i18n="accelForceCpu"></span
+          ></label>
+        </div>
+        <details id="webgpu-help" hidden>
+          <summary data-i18n="webgpuHelpTitle"></summary>
+          <ol id="webgpu-steps"></ol>
+        </details>
+      </section>
+
+      <section aria-labelledby="downloads-heading">
+        <h2 id="downloads-heading" data-i18n="popupDownloads"></h2>
+        <label><input type="checkbox" id="ask-save" /> <span data-i18n="askWhereToSave"></span></label>
+      </section>
+
+      <footer>
+        <span id="version"></span>
+        <a href="https://github.com/auuruum/copy-without-background" target="_blank" rel="noopener">GitHub</a>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

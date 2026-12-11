@@ -6,8 +6,19 @@ export type OutputAction = 'copy' | 'download';
 
 /** Requests from the background to the inference host (offscreen document or Firefox background page). */
 export type HostRequest =
-  | { type: 'process'; jobId: string; source: ImageSource; preferCpu: boolean; action: OutputAction }
+  | {
+      type: 'process';
+      jobId: string;
+      source: ImageSource;
+      modelId: string;
+      preferCpu: boolean;
+      action: OutputAction;
+    }
   | { type: 'release'; jobId: string }
+  /** Discard the job's result at the next stage boundary. */
+  | { type: 'cancel'; jobId: string }
+  /** A blob URL for a stored result, e.g. for "Download instead" after a failed copy. */
+  | { type: 'blob-url'; jobId: string }
   | { type: 'acquire'; source: ImageSource }
   | { type: 'debug-run'; url: string; preferCpu: boolean }
   | { type: 'status' }
@@ -26,6 +37,11 @@ export interface ProcessResult {
   blobUrl?: string;
   /** `copy` on Firefox: the host already wrote the clipboard. */
   copied?: boolean;
+}
+
+export interface StoredBlobUrl {
+  blobUrl: string;
+  filename: string;
 }
 
 export interface AcquireResult {
@@ -61,6 +77,7 @@ export interface HostStageMessage {
   type: typeof HOST_STAGE;
   jobId: string;
   stage: EngineStage;
+  backend?: Backend;
 }
 
 /** Runtime-messaging envelope between the Chromium service worker and the offscreen document. */

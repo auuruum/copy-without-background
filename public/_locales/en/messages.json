@@ -1,9 +1,176 @@
 {
-  "extName": { "message": "Copy Without Background" },
+  "extName": {
+    "message": "Copy Without Background"
+  },
   "extDescription": {
     "message": "Right-click any image to copy or download it with the background removed, 100% on-device."
   },
-  "menuParent": { "message": "Remove background" },
-  "menuCopy": { "message": "Copy without background" },
-  "menuDownload": { "message": "Download without background" }
+  "menuParent": {
+    "message": "Remove background"
+  },
+  "menuCopy": {
+    "message": "Copy without background"
+  },
+  "menuDownload": {
+    "message": "Download without background"
+  },
+  "toastLabel": {
+    "message": "Background removal"
+  },
+  "stageQueued": {
+    "message": "Waiting…"
+  },
+  "stageFetching": {
+    "message": "Fetching image…"
+  },
+  "stageLoadingModel": {
+    "message": "Loading model (first run)…"
+  },
+  "stageRemovingBackground": {
+    "message": "Removing background…"
+  },
+  "stageCleaningEdges": {
+    "message": "Cleaning edges…"
+  },
+  "stageCopying": {
+    "message": "Copying…"
+  },
+  "stageSaving": {
+    "message": "Saving…"
+  },
+  "stageCopied": {
+    "message": "Copied ✓"
+  },
+  "stageSaved": {
+    "message": "Saved ✓"
+  },
+  "stageCopyFailed": {
+    "message": "Ready, but couldn't copy: the page wasn't focused"
+  },
+  "buttonClickToCopy": {
+    "message": "Click to copy"
+  },
+  "buttonDownloadInstead": {
+    "message": "Download instead"
+  },
+  "buttonCancel": {
+    "message": "Cancel"
+  },
+  "buttonClose": {
+    "message": "Close"
+  },
+  "badgeCopyFailed": {
+    "message": "Ready, but couldn't copy. Open this popup to copy it."
+  },
+  "errorBlocked": {
+    "message": "The site blocked access to this image"
+  },
+  "errorNotFound": {
+    "message": "The image is no longer available on the site"
+  },
+  "errorHttp": {
+    "message": "The site returned an error for this image"
+  },
+  "errorNetwork": {
+    "message": "Couldn't download the image. Check your connection"
+  },
+  "errorSvg": {
+    "message": "Vector (SVG) images aren't supported"
+  },
+  "errorTooLarge": {
+    "message": "This image is too large to process"
+  },
+  "errorDecode": {
+    "message": "This image format can't be read"
+  },
+  "errorEngine": {
+    "message": "Background removal failed on this device"
+  },
+  "errorDownload": {
+    "message": "The file couldn't be saved"
+  },
+  "errorExpired": {
+    "message": "The result expired. Please try again"
+  },
+  "errorUnknown": {
+    "message": "Something went wrong. Please try again"
+  },
+  "popupThisTab": {
+    "message": "This tab"
+  },
+  "popupModel": {
+    "message": "Model"
+  },
+  "popupAcceleration": {
+    "message": "Acceleration"
+  },
+  "popupDownloads": {
+    "message": "Downloads"
+  },
+  "modelHintIsnet": {
+    "message": "Sharp edges on objects and people"
+  },
+  "accelGpu": {
+    "message": "⚡ GPU (WebGPU)"
+  },
+  "accelCpu": {
+    "message": "🐢 CPU only — slower"
+  },
+  "accelAuto": {
+    "message": "Auto"
+  },
+  "accelForceCpu": {
+    "message": "Force CPU"
+  },
+  "accelReasonForced": {
+    "message": "Force CPU is on."
+  },
+  "accelReasonNoWebgpu": {
+    "message": "WebGPU is turned off in this browser."
+  },
+  "accelReasonNoAdapter": {
+    "message": "No compatible GPU was found."
+  },
+  "accelReasonNoF16": {
+    "message": "The GPU lacks 16-bit float shaders (shader-f16)."
+  },
+  "webgpuHelpTitle": {
+    "message": "How to enable WebGPU"
+  },
+  "webgpuFirefox1": {
+    "message": "Open about:config and accept the warning."
+  },
+  "webgpuFirefox2": {
+    "message": "Set dom.webgpu.enabled to true."
+  },
+  "webgpuFirefox3": {
+    "message": "Restart Firefox."
+  },
+  "webgpuChromium1": {
+    "message": "Open chrome://flags."
+  },
+  "webgpuChromium2": {
+    "message": "Enable “Unsafe WebGPU Support” (#enable-unsafe-webgpu) and, on Linux, “Vulkan” (#enable-vulkan)."
+  },
+  "webgpuChromium3": {
+    "message": "Relaunch the browser, then check chrome://gpu: WebGPU should say “Hardware accelerated”."
+  },
+  "askWhereToSave": {
+    "message": "Ask where to save each file"
+  },
+  "permissionText": {
+    "message": "The extension needs access to all sites to read the images you right-click."
+  },
+  "permissionGrant": {
+    "message": "Allow access"
+  },
+  "cpuLine": {
+    "message": "No GPU acceleration — this may take ~$SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1",
+        "example": "15"
+      }
+    }
+  }
 }
