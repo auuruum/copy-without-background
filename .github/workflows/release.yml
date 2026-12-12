@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: .cache/models
+          key: models-${{ hashFiles('scripts/fetch-models.ts') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches package.json
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: pnpm zip
+      - run: pnpm zip:firefox
+      - run: node scripts/check-size.ts .output/firefox-mv3 .output/chrome-mv3
+      - name: Sign for Firefox (unlisted)
+        # Skipped (no .xpi or updates.json in the release) when the AMO secrets aren't set.
+        if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        run: node scripts/sign-firefox.ts
+      - run: node scripts/release-assets.ts
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Copy Without Background $v" \
+            --notes-file artifacts/release-notes.md \
+            .output/copy-without-background-$v-chrome.zip \
+            .output/copy-without-background-$v-firefox.zip \
+            .output/copy-without-background-$v-sources.zip \
+            $(ls artifacts/*.xpi artifacts/updates.json 2>/dev/null)

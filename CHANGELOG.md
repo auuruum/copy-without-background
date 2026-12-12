@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Right-click any image → **Remove background** → **Copy without background** or **Download without background**.
+- On-device background removal with the ISNet model (Apache-2.0), on the GPU through WebGPU when available, otherwise on the CPU (WebAssembly).
+- Edge cleanup (blur-fusion foreground estimation) so hair and soft edges don't keep a halo of the old background. Output is a full-resolution PNG with transparency.
+- Picks the largest `srcset` candidate, and works with cross-origin, `data:`, `blob:` and iframe images, and images that check the `Referer`.
+- An in-page progress toast with stages, a queue, cancel, and readable errors. On pages where extensions can't run, the toolbar badge shows progress instead.
+- A toolbar popup: acceleration status and how to enable WebGPU, **Force CPU**, and **Ask where to save**.
+- Firefox: signed builds update automatically from GitHub Releases.
+
+[Unreleased]: https://github.com/auuruum/copy-without-background/commits/main

@@ -1,7 +1,7 @@
 {
   "name": "copy-without-background",
   "description": "Right-click any image to copy or download it with the background removed, 100% on-device.",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -27,6 +27,10 @@
     "icons": "node scripts/icons.ts",
     "postinstall": "wxt prepare && node scripts/fetch-models.ts",
     "fetch-models": "node scripts/fetch-models.ts",
+    "check:licenses": "node scripts/check-licenses.ts",
+    "check:size": "node scripts/check-size.ts .output/firefox-mv3 .output/chrome-mv3",
+    "sign:firefox": "pnpm zip:firefox && node --env-file-if-exists=.env scripts/sign-firefox.ts",
+    "release:assets": "node scripts/release-assets.ts",
     "test:golden": "node scripts/fetch-models.ts --golden && vitest run --config vitest.golden.config.ts"
   },
   "devDependencies": {
