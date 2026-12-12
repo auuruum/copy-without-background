@@ -69,21 +69,34 @@ interface AmoVersion {
 class TransientError extends Error {}
 
 /**
+ * GETs an authenticated AMO URL and reads the whole body. Throws `TransientError` when the
+ * connection fails (while sending or while reading the body) and on 5xx responses.
+ */
+async function amoGet(url: string): Promise<{ status: number; body: Buffer }> {
+  let status: number;
+  let body: Buffer;
+  try {
+    const response = await fetch(url, { headers: { Authorization: authorization() } });
+    status = response.status;
+    body = Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    throw new TransientError(String((error as Error).cause ?? error));
+  }
+  if (status >= 500) throw new TransientError(`HTTP ${status}`);
+  return { status, body };
+}
+
+/**
  * This version on AMO, or undefined when it was never uploaded. Throws `TransientError` on network
  * and 5xx errors, and a plain `Error` on other HTTP errors (bad credentials, for example).
  */
 async function amoVersion(): Promise<AmoVersion | undefined> {
-  const url = `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(addonId)}/versions/v${version}/`;
-  let response: Response;
-  try {
-    response = await fetch(url, { headers: { Authorization: authorization() } });
-  } catch (error) {
-    throw new TransientError(String((error as Error).cause ?? error));
-  }
-  if (response.status === 404) return undefined;
-  if (response.status >= 500) throw new TransientError(`HTTP ${response.status}`);
-  if (!response.ok) throw new Error(`AMO version lookup: HTTP ${response.status}`);
-  return (await response.json()) as AmoVersion;
+  const { status, body } = await amoGet(
+    `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(addonId)}/versions/v${version}/`,
+  );
+  if (status === 404) return undefined;
+  if (status < 200 || status >= 300) throw new Error(`AMO version lookup: HTTP ${status}`);
+  return JSON.parse(body.toString()) as AmoVersion;
 }
 
 /** `amoVersion`, retrying transient errors a few times. */
@@ -113,11 +126,13 @@ function listFiles(root: string): string[] {
  * AMO could have been uploaded from other code. AMO rewrites manifest.json, so that one is compared
  * as JSON; META-INF holds the signature.
  */
-function checkMatchesBuild(xpi: string): void {
-  const dir = mkdtempSync(`${tmpdir()}/signed-xpi-`);
+function checkMatchesBuild(xpi: Buffer): void {
+  const tmp = mkdtempSync(`${tmpdir()}/signed-xpi-`);
+  const dir = `${tmp}/files`;
   try {
-    const unzip = spawnSync('unzip', ['-q', xpi, '-d', dir], { stdio: 'inherit' });
-    if (unzip.status !== 0) throw new Error(`Couldn't unzip ${xpi}.`);
+    writeFileSync(`${tmp}/signed.xpi`, xpi);
+    const unzip = spawnSync('unzip', ['-q', `${tmp}/signed.xpi`, '-d', dir], { stdio: 'inherit' });
+    if (unzip.status !== 0) throw new Error(`Couldn't unzip the signed .xpi.`);
     const signedFiles = listFiles(dir);
     const builtFiles = listFiles(SOURCE_DIR);
     const differs =
@@ -129,40 +144,45 @@ function checkMatchesBuild(xpi: string): void {
           : !a.equals(b);
       });
     if (differs) {
-      rmSync(xpi);
       throw new Error(
         `The ${version} signed on AMO doesn't match this build: it was uploaded from other code. Bump the version.`,
       );
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-/** Waits until AMO signs the version, then downloads and checks the signed file. */
+/** Downloads a signed file and checks it against AMO's hash and this build. */
+async function downloadSigned(file: NonNullable<AmoVersion['file']>): Promise<Buffer> {
+  const { status, body } = await amoGet(file.url);
+  if (status < 200 || status >= 300) throw new Error(`Downloading the signed .xpi: HTTP ${status}`);
+  const hash = `sha256:${createHash('sha256').update(body).digest('hex')}`;
+  if (hash !== file.hash) throw new Error(`Signed .xpi hash ${hash} doesn't match AMO's ${file.hash}.`);
+  checkMatchesBuild(body);
+  return body;
+}
+
+/**
+ * Waits until AMO signs the version, then downloads it to `target` once it passes the checks.
+ * Network and 5xx errors are retried until the deadline; anything else fails at once.
+ */
 async function downloadWhenSigned(): Promise<void> {
   const deadline = Date.now() + APPROVAL_TIMEOUT_MS;
   for (;;) {
-    let file: AmoVersion['file'];
     try {
-      file = (await amoVersion())?.file;
+      const file = (await amoVersion())?.file;
+      if (file?.status === 'disabled') throw new Error(`AMO rejected ${version}.`);
+      if (file?.status === 'public') {
+        writeFileSync(target, await downloadSigned(file));
+        return;
+      }
+      console.log(`Waiting for AMO to sign ${version} (${file?.status ?? 'no file yet'})...`);
     } catch (error) {
       if (!(error instanceof TransientError)) throw error;
-      console.warn(`Status check failed, retrying: ${error.message}`);
-    }
-    if (file?.status === 'disabled') throw new Error(`AMO rejected ${version}.`);
-    if (file?.status === 'public') {
-      const response = await fetch(file.url, { headers: { Authorization: authorization() } });
-      if (!response.ok) throw new Error(`Downloading the signed .xpi: HTTP ${response.status}`);
-      const data = Buffer.from(await response.arrayBuffer());
-      const hash = `sha256:${createHash('sha256').update(data).digest('hex')}`;
-      if (hash !== file.hash) throw new Error(`Signed .xpi hash ${hash} doesn't match AMO's ${file.hash}.`);
-      writeFileSync(target, data);
-      checkMatchesBuild(target);
-      return;
+      console.warn(`AMO request failed, retrying: ${error.message}`);
     }
     if (Date.now() > deadline) throw new Error(`AMO hasn't signed ${version} within an hour.`);
-    console.log(`Waiting for AMO to sign ${version} (${file?.status ?? 'status unknown'})...`);
     await sleep(POLL_INTERVAL_MS);
   }
 }
