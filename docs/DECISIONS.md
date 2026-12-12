@@ -269,3 +269,25 @@ Matting dominates on GPU, so it's the WebGPU candidate (TODO).
 - **Soak test:** 20 × 1600×900 downloads in a row in headless Chromium (WASM). It sums `VmRSS` of every process started with the test profile, read from `/proc` (Linux only). Measured: 2.32–2.53 GiB, flat after the first job. The test requires jobs 16–20 to stay within 100 MiB of the warm level (jobs 4–6). Measured: they peak at 2407 MiB, below the warm peak of 2433 MiB.
   - Rejected: `performance.measureUserAgentSpecificMemory()` in the offscreen document. It waits for a GC, about 60 s per call even with `ForceEagerMeasureMemory`.
   - Rejected: `performance.memory`, which misses the worker's WASM heap.
+
+## M9: Docs, CI, signing
+
+Owner decisions (2026-12-12):
+
+- **Distribution is GitHub Releases only for v0.1.0.** Firefox gets a Mozilla-signed **unlisted** `.xpi`, Chromium browsers a zip for Load unpacked. Publishing to AMO (listed) and the Chrome Web Store moved to `TODO.md`. One version can't be both listed and unlisted on AMO, so the two can't ship the same version number anyway.
+- **Firefox self-updates:** `browser_specific_settings.gecko.update_url` = `…/releases/latest/download/updates.json`. The release workflow writes `updates.json` with the `.xpi` link and its SHA-256. AMO rejects `update_url` on listed versions, so remove it when listing there.
+- **Signing uploads the sources zip** (`--upload-source-code`), plus reviewer notes from `docs/AMO_REVIEWER_NOTES.md` (build steps, the three expected `web-ext lint` warnings, the model download). The sources zip leaves out `public/models/**` (the 87 MB model is fetched by `pnpm install`), the screenshots and test output. 82 MB → 0.6 MB.
+- **License policy** (`pnpm check:licenses`, in CI): production dependencies must be MIT, Apache-2.0, BSD-2/3-Clause, ISC or 0BSD. Dev-only tooling, which is never shipped, may also use MPL-2.0 (`web-ext`, `addons-linter`, `lightningcss`), CC0-1.0, CC-BY-4.0, BlueOak-1.0.0, Python-2.0, Zlib, Unlicense. `A OR B` passes if either side does. It reads `pnpm licenses list --json`, so no extra dependency. Rejected: `license-checker-rseidelsohn` (an extra dependency for the same data).
+
+Verified:
+
+- **AMO size limit: 200 MB per file. CONFIRMED** ([Extension Workshop](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/): "The maximum file size accepted is 200 MB"). Our zips are 89 MB, and 115 MB unpacked. `pnpm check:size` fails CI if an unpacked build exceeds 200 MB, an upper bound for the zip.
+- **`wxt zip -b firefox` sources zip. CONFIRMED:** it writes `<name>-<version>-sources.zip` next to the Firefox zip and skips dotfiles (`.env`) by default.
+- **WebGPU enable steps. CONFIRMED against the docs, not on other hardware.** MDN compat data: Firefox has WebGPU on by default on Windows (141+) and Apple-silicon macOS (145/147+), and not on Linux or Intel Macs. Chrome has it on by default on Windows, macOS and ChromeOS since 113, and on Linux since 144 for Intel Gen12+ GPUs only. Chrome's [troubleshooting page](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips) gives the same flags as the popup: `#enable-unsafe-webgpu`, and `#enable-vulkan` on Linux (`#ignore-gpu-blocklist` for blocklisted GPUs). Firefox's `about:config` → `dom.webgpu.enabled` works here (M0). Whether `gfx.webgpu.ignore-blocklist` is also needed on other GPUs stays unchecked: only one GPU is available.
+
+Tooling:
+
+- **Release workflow** (`.github/workflows/release.yml`, on tag `v*`): checks the tag against `package.json`, runs `pnpm zip` and `pnpm zip:firefox`, then the size check. It signs on AMO when the `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` repository secrets exist and skips signing otherwise. `scripts/release-assets.ts` writes the release notes: install steps for both browsers, WebGPU tips, the CHANGELOG section, and a file table. The notes fall back to a temporary-install section when there's no `.xpi`. Then `gh release create` attaches every zip, plus the `.xpi` and `updates.json` if there are any.
+- **`pnpm sign:firefox`** (`scripts/sign-firefox.ts`): `web-ext sign --channel=unlisted`. The credentials come from `.env` (`node --env-file-if-exists`) and go to web-ext through `WEB_EXT_API_KEY`/`WEB_EXT_API_SECRET`, not the command line. The output is `artifacts/copy-without-background-<version>.xpi`.
+- **Benchmarks** for the README: Chromium through Playwright (`launchPersistentContext`, with Helium headed for WebGPU). Firefox 161 through **WebDriver BiDi** (`--remote-debugging-port`, `webExtension.install`). BiDi refuses to navigate to `moz-extension://` directly, so a chrome-scope `gBrowser.addTab` opens the popup page (this needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` + `--remote-allow-system-access`). The popup page then calls `runtime.getBackgroundPage().cwbDebug.run`. A fixed UUID comes from the `extensions.webextensions.uuids` pref. This also makes Firefox e2e possible later.
+- **Found while benchmarking:** Chromium CPU inference gets ~3× slower after the model is unloaded and reloaded (see `TODO.md`). The README marks the affected row.
