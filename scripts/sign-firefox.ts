@@ -43,7 +43,6 @@ const result = spawnSync(
   ],
   {
     stdio: 'inherit',
-    shell: true,
     env: { ...process.env, WEB_EXT_API_KEY: AMO_JWT_ISSUER, WEB_EXT_API_SECRET: AMO_JWT_SECRET },
   },
 );
