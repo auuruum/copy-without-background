@@ -5,7 +5,7 @@ Last session: 2026-12-12 (M9).
 ## State
 
 - Repo: public at `github.com/auuruum/copy-without-background`. Work goes through PRs into `main`, and CI must be green.
-- Milestones: **M0–M8 merged**. **M9 on branch `feat/m9-release` (PR #8).** Next: M10.
+- Milestones: **M0–M8 merged**. **M9 merged (PR #8), M10 released as v0.1.0 (PRs #9, #10).**
 - M9: release workflow (`.github/workflows/release.yml`), `pnpm sign:firefox`, `check:licenses`, `check:size`, Firefox `update_url` → `updates.json` in the latest release, README/PRIVACY/CHANGELOG/AMO reviewer notes, benchmarks. Details are in DECISIONS M9.
 - AMO credentials are in `.env` (gitignored). `0.0.1` is signed unlisted on AMO (test version, not released): `artifacts/copy-without-background-0.0.1.xpi`. A normal install keeps `<all_urls>`.
 - Firefox benchmark/e2e harness over WebDriver BiDi: `.cache/bench/firefox.mjs` (gitignored, see DECISIONS M9 for how it works). Chromium: `.cache/bench/chromium.mjs [helium path]`.
@@ -21,10 +21,10 @@ Last session: 2026-12-12 (M9).
 
 ## Next steps (in order)
 
-1. Merge PR #8 once CI is green.
-2. M10 (AMO secrets are set in the repo since 2026-12-12; if the publish step fails after signing, the `.xpi` is in the run's `signed-xpi` artifact): move CHANGELOG `[Unreleased]` → `[0.1.0]`, bump `package.json` to `0.1.0`, tag `v0.1.0`. The release workflow signs on AMO only if the repo secrets `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` exist; otherwise run `pnpm sign:firefox` locally, then `pnpm release:assets`, `gh release upload v0.1.0 artifacts/*.xpi artifacts/updates.json` and `gh release edit v0.1.0 --notes-file artifacts/release-notes.md` (the CI notes say the signed `.xpi` isn't available).
-3. After the release: check that Firefox picks up an update through `updates.json` (needs a second version), then STOP 3 (handoff report, PROMPT Part 7).
-4. Known issue to look at: Chromium WASM ~3× slower after a model reload (TODO.md).
+1. **v0.1.0 is released** (2026-12-12): https://github.com/auuruum/copy-without-background/releases/tag/v0.1.0. The release workflow signed it on AMO in ~5 min. The downloaded `.xpi` installs as signed in Firefox 161 with `<all_urls>` granted, and its SHA-256 matches `updates.json`.
+2. Check Firefox self-update once a second version ships (install 0.1.0, release 0.1.1, `about:addons` → Check for Updates).
+3. Known issue: Chromium WASM ~3× slower after a model reload (TODO.md).
+4. Later: AMO listing / Chrome Web Store (TODO.md). Actions warn that `actions/cache@v4`, `upload-artifact@v4` and `pnpm/action-setup@v4` target Node 20; bump them when new majors are out.
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 
