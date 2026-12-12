@@ -30,9 +30,22 @@ function outlineOnlyMask(w: number, h: number): Float32Array {
   return mask;
 }
 
+/** The ring image with `count` black pixels along its top border. */
+function withOutliers(count: number): Uint8Array {
+  const data = ringImage(24, 24, WHITE);
+  for (let k = 0; k < count; k++) data.set([0, 0, 0], (k * 2 + 1) * 4);
+  return data;
+}
+
 describe('detectSolidBackground', () => {
   it('finds a flat border color', () => {
     expect(detectSolidBackground(ringImage(20, 20, WHITE), 20, 20)?.color).toEqual(BG);
+  });
+
+  it('needs at least 97% of the border to match', () => {
+    // 24×24 has 92 border pixels: 2 outliers (97.8%) pass, 3 (96.7%) don't.
+    expect(detectSolidBackground(withOutliers(2), 24, 24)).toBeDefined();
+    expect(detectSolidBackground(withOutliers(3), 24, 24)).toBeUndefined();
   });
 
   it('rejects a varied border', () => {
@@ -54,6 +67,15 @@ describe('fillEnclosedForeground', () => {
     const [w, h] = [24, 24];
     const mask = outlineOnlyMask(w, h);
     fillEnclosedForeground(ringImage(w, h, BG), mask, w, h);
+    expect(mask[12 * w + 12]).toBe(0);
+  });
+
+  it('keeps transparent source pixels transparent', () => {
+    const [w, h] = [24, 24];
+    const data = ringImage(w, h, [0, 0, 0]);
+    for (let y = 5; y < h - 5; y++) for (let x = 5; x < w - 5; x++) data[(y * w + x) * 4 + 3] = 0;
+    const mask = outlineOnlyMask(w, h);
+    fillEnclosedForeground(data, mask, w, h);
     expect(mask[12 * w + 12]).toBe(0);
   });
 

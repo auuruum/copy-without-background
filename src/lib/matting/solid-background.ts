@@ -28,7 +28,7 @@ export function detectSolidBackground(
 
   const color = [0, 1, 2].map((c) => median(border.map((i) => rgba[i * 4 + c]!))) as [number, number, number];
   const deviations = border.map((i) => deviation(rgba, i, color)).toSorted((a, b) => a - b);
-  const p = deviations[Math.floor((deviations.length - 1) * MIN_UNIFORM_BORDER)]!;
+  const p = deviations[Math.ceil(deviations.length * MIN_UNIFORM_BORDER) - 1]!;
   if (p > MAX_TOLERANCE) return undefined;
   return { color, tolerance: Math.max(4, p + 2) };
 }
@@ -41,7 +41,8 @@ export function detectSolidBackground(
  * Flood-fills the background from the image border; whatever it can't reach is enclosed by the
  * subject. Enclosed pixels that aren't background-colored become opaque, in components the model
  * already marked (partly) as foreground. Enclosed background-colored areas (the hole of an "O")
- * and a thin band along the outside edge keep the model's alpha. Updates `mask` in place and
+ * a thin band along the outside edge, and pixels that aren't fully opaque in the source keep the
+ * model's alpha. Updates `mask` in place and
  * returns whether the image had a solid background.
  */
 export function fillEnclosedForeground(
@@ -87,33 +88,35 @@ export function fillEnclosedForeground(
   const nearOutside = dilate(outside, width, height, EDGE_BAND);
 
   // 3. Fill the enclosed components (4-connected, not outside) that the model partly kept.
+  // `stack` is free again: use it as a queue whose prefix ends up holding the whole component.
   const seen = new Uint8Array(n);
-  const component: number[] = [];
   for (let start = 0; start < n; start++) {
     if (outside[start] || seen[start]) continue;
-    component.length = 0;
     let covered = 0;
     seen[start] = 1;
     stack[0] = start;
-    top = 1;
-    while (top > 0) {
-      const i = stack[--top]!;
-      component.push(i);
+    let read = 0;
+    let size = 1;
+    const visit = (j: number) => {
+      if (!outside[j] && !seen[j]) {
+        seen[j] = 1;
+        stack[size++] = j;
+      }
+    };
+    while (read < size) {
+      const i = stack[read++]!;
       if (mask[i]! >= 0.5) covered++;
       const x = i % width;
-      const visit = (j: number) => {
-        if (!outside[j] && !seen[j]) {
-          seen[j] = 1;
-          stack[top++] = j;
-        }
-      };
       if (x > 0) visit(i - 1);
       if (x < width - 1) visit(i + 1);
       if (i >= width) visit(i - width);
       if (i < n - width) visit(i + width);
     }
-    if (covered < component.length * MIN_MODEL_COVERAGE) continue;
-    for (const i of component) if (!isBg[i] && !nearOutside[i]) mask[i] = 1;
+    if (covered < size * MIN_MODEL_COVERAGE) continue;
+    for (let k = 0; k < size; k++) {
+      const i = stack[k]!;
+      if (!isBg[i] && !nearOutside[i] && rgba[i * 4 + 3] === 255) mask[i] = 1;
+    }
   }
   return true;
 }
