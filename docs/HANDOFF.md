@@ -5,7 +5,7 @@ Last session: 2026-12-12 (M9).
 ## State
 
 - Repo: public at `github.com/auuruum/copy-without-background`. Work goes through PRs into `main`, and CI must be green.
-- Milestones: **M0–M8 merged**. **M9 merged (PR #8), M10 released as v0.1.0 (PRs #9, #10).**
+- Milestones: **M0–M8 merged**. **M9 merged (PR #8), M10 released as v0.1.0 (PRs #9, #10). v0.1.1: flat-background hole fix (PR #12).**
 - M9: release workflow (`.github/workflows/release.yml`), `pnpm sign:firefox`, `check:licenses`, `check:size`, Firefox `update_url` → `updates.json` in the latest release, README/PRIVACY/CHANGELOG/AMO reviewer notes, benchmarks. Details are in DECISIONS M9.
 - AMO credentials are in `.env` (gitignored). `0.0.1` is signed unlisted on AMO (test version, not released): `artifacts/copy-without-background-0.0.1.xpi`. A normal install keeps `<all_urls>`.
 - Firefox benchmark/e2e harness over WebDriver BiDi: `.cache/bench/firefox.mjs` (gitignored, see DECISIONS M9 for how it works). Chromium: `.cache/bench/chromium.mjs [helium path]`.

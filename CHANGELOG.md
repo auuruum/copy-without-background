@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
 ### Fixed
 
 - Images on a flat background (logos, icons, cartoon art) no longer lose parts of the subject that are close to the background color, such as a white chin on an off-white background.
@@ -20,5 +22,6 @@ All notable changes to this project are documented here. The format is based on 
 - A toolbar popup: acceleration status and how to enable WebGPU, **Force CPU**, and **Ask where to save**.
 - Firefox: signed builds update automatically from GitHub Releases.
 
-[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/auuruum/copy-without-background/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/auuruum/copy-without-background/releases/tag/v0.1.0
