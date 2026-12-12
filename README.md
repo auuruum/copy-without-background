@@ -60,11 +60,12 @@ Inference always runs at 1024×1024, so its time doesn't depend on the image siz
 
 ### Package size
 
-| Package         | Size    |
-| --------------- | ------- |
-| Chromium zip    | 89.1 MB |
-| Firefox zip     | 89.1 MB |
-| Unpacked (both) | 115 MB  |
+| Package                        | Size    |
+| ------------------------------ | ------- |
+| Chromium zip                   | 89.1 MB |
+| Firefox zip                    | 89.1 MB |
+| Firefox `.xpi` (signed, 0.0.1) | 95.6 MB |
+| Unpacked (both)                | 115 MB  |
 
 The AMO limit is 200 MB per file, and CI fails above it (`pnpm check:size`). Most of the size is the model (87 MB) and the ONNX Runtime WebAssembly binary (28 MB).
 

@@ -1,14 +1,14 @@
 # Session handoff (resume here)
 
-Last session: 2026-12-12.
+Last session: 2026-12-12 (M9).
 
 ## State
 
 - Repo: public at `github.com/auuruum/copy-without-background`. Work goes through PRs into `main`, and CI must be green.
-- Milestones: **M0–M7 done** (STOP 1 done). **M8 on branch `feat/hardening`** (all checks green locally, PR open). Next: M9.
-- M8 (hardening): error codes for every failure path, cancel-wins, keepalive while jobs run, navigation, tab close and extension reload mid-job, toast focus and Escape, and a 20-image soak test. Details are in DECISIONS M8.
-- M7 (UI): the background job queue, the in-page toast (`/toast.js`, shadow DOM), the badge fallback, the copy fallback (toast and popup), and the popup. Details are in DECISIONS M7. Screenshots are in `docs/screenshots/` (regenerate with `UPDATE_SCREENSHOTS=1 pnpm exec playwright test e2e/ui.spec.ts`).
-- Not verified yet: the Firefox toast and badge at runtime (there's no Playwright support), the Chromium WebGPU enable steps, and Firefox signed-install host permissions (needs M9 signing).
+- Milestones: **M0–M8 merged**. **M9 on branch `feat/m9-release` (PR #8).** Next: M10.
+- M9: release workflow (`.github/workflows/release.yml`), `pnpm sign:firefox`, `check:licenses`, `check:size`, Firefox `update_url` → `updates.json` in the latest release, README/PRIVACY/CHANGELOG/AMO reviewer notes, benchmarks. Details are in DECISIONS M9.
+- AMO credentials are in `.env` (gitignored). `0.0.1` is signed unlisted on AMO (test version, not released): `artifacts/copy-without-background-0.0.1.xpi`. A normal install keeps `<all_urls>`.
+- Firefox benchmark/e2e harness over WebDriver BiDi: `.cache/bench/firefox.mjs` (gitignored, see DECISIONS M9 for how it works). Chromium: `.cache/bench/chromium.mjs [helium path]`.
 - Local model cache `.cache/models/` (gitignored):
   - `isnet-general-use.onnx` (fp32, rembg) sha256 `60920e99…0d964a`
   - `isnet-general-use-fp16.onnx` sha256 `0c086628…8731c1` (with the MaxPool fix)
@@ -17,11 +17,14 @@ Last session: 2026-12-12.
 ## Owner decisions
 
 - BiRefNet-lite dropped from v1 (owner, 2026-12-10); see DECISIONS.
+- 2026-12-12: v0.1.0 ships through GitHub Releases only (signed unlisted `.xpi` + Load-unpacked zip). AMO listing and Chrome Web Store are in TODO.
 
 ## Next steps (in order)
 
-1. Merge the M8 PR once CI is green. The owner tried the build in their own Firefox (temporary add-on, 2026-12-12) and reported it works.
-2. → M9 (CI license check, AMO size, sources zip, Firefox host permissions on a signed install) → STOP 2 → M10 → STOP 3.
+1. Merge PR #8 once CI is green.
+2. M10: move CHANGELOG `[Unreleased]` → `[0.1.0]`, bump `package.json` to `0.1.0`, tag `v0.1.0`. The release workflow signs on AMO only if the repo secrets `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` exist; otherwise run `pnpm sign:firefox` locally and attach the `.xpi` + `updates.json` (`pnpm release:assets`) by hand.
+3. After the release: check that Firefox picks up an update through `updates.json` (needs a second version), then STOP 3 (handoff report, PROMPT Part 7).
+4. Known issue to look at: Chromium WASM ~3× slower after a model reload (TODO.md).
 
 ## How to recreate the spikes (`/tmp/cwb-spike`, lost on reboot)
 

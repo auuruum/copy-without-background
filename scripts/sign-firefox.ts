@@ -39,7 +39,7 @@ const result = spawnSync(
     `--upload-source-code=${sources}`,
     `--amo-metadata=${metadata}`,
     `--artifacts-dir=${ARTIFACTS}`,
-    '--approval-timeout=1800000',
+    '--approval-timeout=3600000',
   ],
   {
     stdio: 'inherit',
