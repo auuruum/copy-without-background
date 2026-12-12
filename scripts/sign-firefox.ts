@@ -5,10 +5,22 @@
 // `web-ext sign` gives up on the first failed status check while it waits for approval, and AMO
 // accepts each version only once, so a dropped connection used to leave an uploaded version that
 // a rerun couldn't sign. When the version is already on AMO (after a web-ext failure, or on a
-// rerun), this script waits for the signature itself, retrying network errors, and downloads it.
+// rerun), this script waits for the signature itself, retrying network and server errors, downloads
+// it, and checks that it holds this build.
 import { spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 
 const { AMO_JWT_ISSUER, AMO_JWT_SECRET } = process.env;
 if (!AMO_JWT_ISSUER || !AMO_JWT_SECRET) {
@@ -53,13 +65,78 @@ interface AmoVersion {
   file?: { status: string; url: string; hash: string };
 }
 
-/** This version on AMO, or undefined when it was never uploaded. Throws on network or server errors. */
+/** A failure worth retrying: no response at all, or a server error. */
+class TransientError extends Error {}
+
+/**
+ * This version on AMO, or undefined when it was never uploaded. Throws `TransientError` on network
+ * and 5xx errors, and a plain `Error` on other HTTP errors (bad credentials, for example).
+ */
 async function amoVersion(): Promise<AmoVersion | undefined> {
   const url = `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(addonId)}/versions/v${version}/`;
-  const response = await fetch(url, { headers: { Authorization: authorization() } });
+  let response: Response;
+  try {
+    response = await fetch(url, { headers: { Authorization: authorization() } });
+  } catch (error) {
+    throw new TransientError(String((error as Error).cause ?? error));
+  }
   if (response.status === 404) return undefined;
+  if (response.status >= 500) throw new TransientError(`HTTP ${response.status}`);
   if (!response.ok) throw new Error(`AMO version lookup: HTTP ${response.status}`);
   return (await response.json()) as AmoVersion;
+}
+
+/** `amoVersion`, retrying transient errors a few times. */
+async function amoVersionRetrying(): Promise<AmoVersion | undefined> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await amoVersion();
+    } catch (error) {
+      if (!(error instanceof TransientError) || attempt === 5) throw error;
+      console.warn(`AMO lookup failed, retrying: ${error.message}`);
+      await sleep(attempt * 5000);
+    }
+  }
+}
+
+/** The files under `root`, relative to it and sorted, without the signature in META-INF. */
+function listFiles(root: string): string[] {
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => `${e.parentPath}/${e.name}`.slice(root.length + 1))
+    .filter((f) => !f.startsWith('META-INF/'))
+    .toSorted();
+}
+
+/**
+ * Throws unless the signed .xpi holds exactly the files of this build: on a rerun, the version on
+ * AMO could have been uploaded from other code. AMO rewrites manifest.json, so that one is compared
+ * as JSON; META-INF holds the signature.
+ */
+function checkMatchesBuild(xpi: string): void {
+  const dir = mkdtempSync(`${tmpdir()}/signed-xpi-`);
+  try {
+    const unzip = spawnSync('unzip', ['-q', xpi, '-d', dir], { stdio: 'inherit' });
+    if (unzip.status !== 0) throw new Error(`Couldn't unzip ${xpi}.`);
+    const signedFiles = listFiles(dir);
+    const builtFiles = listFiles(SOURCE_DIR);
+    const differs =
+      !isDeepStrictEqual(signedFiles, builtFiles) ||
+      signedFiles.some((f) => {
+        const [a, b] = [readFileSync(`${dir}/${f}`), readFileSync(`${SOURCE_DIR}/${f}`)];
+        return f === 'manifest.json'
+          ? !isDeepStrictEqual(JSON.parse(a.toString()), JSON.parse(b.toString()))
+          : !a.equals(b);
+      });
+    if (differs) {
+      rmSync(xpi);
+      throw new Error(
+        `The ${version} signed on AMO doesn't match this build: it was uploaded from other code. Bump the version.`,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Waits until AMO signs the version, then downloads and checks the signed file. */
@@ -70,7 +147,8 @@ async function downloadWhenSigned(): Promise<void> {
     try {
       file = (await amoVersion())?.file;
     } catch (error) {
-      console.warn(`Status check failed, retrying: ${(error as Error).cause ?? (error as Error).message}`);
+      if (!(error instanceof TransientError)) throw error;
+      console.warn(`Status check failed, retrying: ${error.message}`);
     }
     if (file?.status === 'disabled') throw new Error(`AMO rejected ${version}.`);
     if (file?.status === 'public') {
@@ -80,6 +158,7 @@ async function downloadWhenSigned(): Promise<void> {
       const hash = `sha256:${createHash('sha256').update(data).digest('hex')}`;
       if (hash !== file.hash) throw new Error(`Signed .xpi hash ${hash} doesn't match AMO's ${file.hash}.`);
       writeFileSync(target, data);
+      checkMatchesBuild(target);
       return;
     }
     if (Date.now() > deadline) throw new Error(`AMO hasn't signed ${version} within an hour.`);
@@ -121,11 +200,11 @@ function webExtSign(): boolean {
 
 mkdirSync(ARTIFACTS, { recursive: true });
 try {
-  if (await amoVersion()) {
+  if (await amoVersionRetrying()) {
     console.log(`${version} is already on AMO: skipping the upload.`);
     await downloadWhenSigned();
   } else if (!webExtSign()) {
-    if (!(await amoVersion())) {
+    if (!(await amoVersionRetrying())) {
       console.error(`web-ext sign failed before ${version} reached AMO.`);
       process.exit(1);
     }
