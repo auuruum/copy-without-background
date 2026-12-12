@@ -39,6 +39,7 @@ jobs:
       # AMO signs a version only once: keep the .xpi even if a later step fails.
       - name: Keep the signed .xpi
         if: always() && hashFiles('artifacts/*.xpi') != ''
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: signed-xpi
