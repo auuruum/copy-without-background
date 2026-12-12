@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 ### Added
 
 - Right-click any image → **Remove background** → **Copy without background** or **Download without background**.
@@ -14,4 +16,5 @@ All notable changes to this project are documented here. The format is based on 
 - A toolbar popup: acceleration status and how to enable WebGPU, **Force CPU**, and **Ask where to save**.
 - Firefox: signed builds update automatically from GitHub Releases.
 
-[Unreleased]: https://github.com/auuruum/copy-without-background/commits/main
+[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/auuruum/copy-without-background/releases/tag/v0.1.0

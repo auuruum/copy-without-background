@@ -22,7 +22,7 @@ Last session: 2026-12-12 (M9).
 ## Next steps (in order)
 
 1. Merge PR #8 once CI is green.
-2. M10: move CHANGELOG `[Unreleased]` → `[0.1.0]`, bump `package.json` to `0.1.0`, tag `v0.1.0`. The release workflow signs on AMO only if the repo secrets `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` exist; otherwise run `pnpm sign:firefox` locally, then `pnpm release:assets`, `gh release upload v0.1.0 artifacts/*.xpi artifacts/updates.json` and `gh release edit v0.1.0 --notes-file artifacts/release-notes.md` (the CI notes say the signed `.xpi` isn't available).
+2. M10 (AMO secrets are set in the repo since 2026-12-12; if the publish step fails after signing, the `.xpi` is in the run's `signed-xpi` artifact): move CHANGELOG `[Unreleased]` → `[0.1.0]`, bump `package.json` to `0.1.0`, tag `v0.1.0`. The release workflow signs on AMO only if the repo secrets `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` exist; otherwise run `pnpm sign:firefox` locally, then `pnpm release:assets`, `gh release upload v0.1.0 artifacts/*.xpi artifacts/updates.json` and `gh release edit v0.1.0 --notes-file artifacts/release-notes.md` (the CI notes say the signed `.xpi` isn't available).
 3. After the release: check that Firefox picks up an update through `updates.json` (needs a second version), then STOP 3 (handoff report, PROMPT Part 7).
 4. Known issue to look at: Chromium WASM ~3× slower after a model reload (TODO.md).
 

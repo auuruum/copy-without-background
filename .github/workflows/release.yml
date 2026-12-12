@@ -36,6 +36,13 @@ jobs:
         # Skipped (no .xpi or updates.json in the release) when the AMO secrets aren't set.
         if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
         run: node scripts/sign-firefox.ts
+      # AMO signs a version only once: keep the .xpi even if a later step fails.
+      - name: Keep the signed .xpi
+        if: always() && hashFiles('artifacts/*.xpi') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-xpi
+          path: artifacts/*.xpi
       - run: node scripts/release-assets.ts
       - name: Publish the GitHub Release
         env:
