@@ -49,7 +49,16 @@ export default defineConfig({
   }),
   zip: {
     // The sources zip is for AMO review. The model is a download (`pnpm fetch-models`), not source.
-    excludeSources: ['public/models/**', 'docs/screenshots/**', 'test-results/**'],
+    excludeSources: [
+      'public/models/**',
+      'docs/screenshots/**',
+      'artifacts/**',
+      'web-ext-artifacts/**',
+      'test-results/**',
+      'playwright-report/**',
+      'blob-report/**',
+      'coverage/**',
+    ],
   },
   hooks: {
     'build:publicAssets': (_wxt, assets) => {

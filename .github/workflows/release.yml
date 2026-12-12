@@ -34,7 +34,7 @@ jobs:
       - run: node scripts/check-size.ts .output/firefox-mv3 .output/chrome-mv3
       - name: Sign for Firefox (unlisted)
         # Skipped (no .xpi or updates.json in the release) when the AMO secrets aren't set.
-        if: env.AMO_JWT_ISSUER != ''
+        if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
         run: node scripts/sign-firefox.ts
       - run: node scripts/release-assets.ts
       - name: Publish the GitHub Release

@@ -6,15 +6,15 @@ Copy Without Background removes image backgrounds **entirely on your device**. I
 
 ## What happens to your images
 
-- When you choose **Copy without background** or **Download without background**, the extension downloads that one image from the site that serves it, the same way the page itself loads it.
+- When you choose **Copy without background** or **Download without background**, the extension downloads that one image from the site that serves it. If the page offers several sizes of it (`srcset`), it picks the largest one, which may be a different URL from the one on screen.
 - The image is processed in your browser by an AI model that ships inside the extension. **Images are never uploaded** to us or to anyone else.
-- The result goes to your clipboard or your downloads folder, and is then removed from the extension's memory.
+- The result goes to your clipboard or your downloads folder, and is then removed from the extension's memory. If copying fails (Chromium needs the tab to be focused), the result stays in memory for up to 10 minutes so you can click **Click to copy** or **Download instead**, then it's discarded.
 
 ## What we don't do
 
 - No analytics, telemetry, crash reporting or tracking.
 - No accounts, no ads, and no remote code.
-- No network requests except fetching the image you clicked.
+- No network requests except fetching the image you clicked, and, in Firefox builds installed from GitHub, the browser's periodic update check: Firefox downloads `updates.json` from this project's latest GitHub Release. That request is made by Firefox itself and carries no data about you or your images, though GitHub sees it like any web request.
 
 ## What is stored on your device
 
