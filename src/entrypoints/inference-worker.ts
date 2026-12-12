@@ -11,6 +11,7 @@ import type {
   ToWorker,
 } from '@/lib/engine/protocol';
 import { decontaminate } from '@/lib/matting/blur-fusion';
+import { fillEnclosedForeground } from '@/lib/matting/solid-background';
 import type { ModelDescriptor } from '@/lib/models';
 import { toInputTensor, toMask, type RgbaImage } from '@/lib/pipeline/tensor';
 
@@ -129,6 +130,7 @@ async function run({ image, output: wanted }: RunRequest, onEdges: () => void): 
   const t2 = performance.now();
   const mask = toMask(output.data, model, image.width, image.height);
   output.dispose();
+  fillEnclosedForeground(image.data, mask, image.width, image.height);
   const t3 = performance.now();
   const info: RunInfo = {
     backend: loaded.backend,

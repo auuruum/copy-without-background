@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Fixed
+
+- Images on a flat background (logos, icons, cartoon art) no longer lose parts of the subject that are close to the background color, such as a white chin on an off-white background.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
