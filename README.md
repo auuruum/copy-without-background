@@ -128,7 +128,7 @@ Golden test: `pnpm test:golden`. It also fetches the fp32 model. It compares the
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z]` heading and set `version` in `package.json`.
 2. Tag `vx.y.z` and push the tag. The release workflow builds the Chromium, Firefox and sources zips, submits the Firefox build to AMO as a listed version (with the sources zip, the reviewer notes and the listing from `store/amo-listing.json`) when the `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` repository secrets are set, and publishes the GitHub Release. Mozilla reviews the version and publishes it on AMO, usually within a few days.
 
-Locally, `pnpm sign:firefox` does the AMO submission with the credentials in `.env` (see `.env.example`).
+Only the tag workflow submits to AMO (`scripts/sign-firefox.ts` refuses to run anywhere else): AMO takes each version number once, and a second submitter could put different code under the tag's version.
 
 ## License
 

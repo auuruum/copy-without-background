@@ -1,6 +1,6 @@
 // Submits the Firefox build to AMO as a listed version, with the sources zip, the reviewer notes
-// and the store listing (store/amo-listing.json). Run through `pnpm sign:firefox`, which builds the
-// zips first and loads AMO_JWT_ISSUER / AMO_JWT_SECRET from .env.
+// and the store listing (store/amo-listing.json). Only the release workflow runs it, on the tag
+// `v<version>`, after `pnpm zip:firefox`.
 //
 // AMO distributes listed versions and their updates itself, so this doesn't wait for review or
 // download the signed file. AMO accepts each version number only once: a version that's already
@@ -19,6 +19,12 @@ const { name, version } = JSON.parse(readFileSync('package.json', 'utf8')) as {
   name: string;
   version: string;
 };
+// AMO takes each version once and keeps no hash of the unsigned upload, so a rerun can't tell
+// whether the version already there came from this tag. One submitter per version avoids that.
+if (process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_REF !== `refs/tags/v${version}`) {
+  console.error(`Only the release workflow submits to AMO, on the tag v${version}: push the tag instead.`);
+  process.exit(1);
+}
 const SOURCE_DIR = '.output/firefox-mv3';
 const sources = `.output/${name}-${version}-sources.zip`;
 if (!existsSync(sources)) {
@@ -141,8 +147,10 @@ try {
     if (!submitted) throw new Error(`web-ext sign failed before ${version} reached AMO.`);
     if (!ok) console.warn(`web-ext sign failed after uploading ${version}: checking the upload.`);
   }
-  // A rerun can't tell whether the version on AMO came from this build (AMO keeps no hash of the
-  // unsigned upload), so releasing the same version from two places is on the release owner.
+  // The origin of a version already on AMO is unknown: with the guard above, only an earlier run of
+  // this tag's workflow can have uploaded it. Before the guard, local uploads were unlisted (which
+  // checkSubmitted rejects), and the only listed version, 0.1.2, came from its tag workflow. If in
+  // doubt, compare the version's file in the Developer Hub with this build, or bump the version.
   checkSubmitted(submitted);
 } catch (error) {
   console.error((error as Error).message);
