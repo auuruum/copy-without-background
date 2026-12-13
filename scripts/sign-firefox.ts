@@ -147,7 +147,10 @@ try {
     if (!submitted) throw new Error(`web-ext sign failed before ${version} reached AMO.`);
     if (!ok) console.warn(`web-ext sign failed after uploading ${version}: checking the upload.`);
   }
-  // Already on AMO means an earlier run of this tag's workflow uploaded it (see the guard above).
+  // The origin of a version already on AMO is unknown: with the guard above, only an earlier run of
+  // this tag's workflow can have uploaded it. Before the guard, local uploads were unlisted (which
+  // checkSubmitted rejects), and the only listed version, 0.1.2, came from its tag workflow. If in
+  // doubt, compare the version's file in the Developer Hub with this build, or bump the version.
   checkSubmitted(submitted);
 } catch (error) {
   console.error((error as Error).message);
