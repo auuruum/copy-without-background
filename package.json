@@ -29,7 +29,6 @@
     "fetch-models": "node scripts/fetch-models.ts",
     "check:licenses": "node scripts/check-licenses.ts",
     "check:size": "node scripts/check-size.ts .output/firefox-mv3 .output/chrome-mv3",
-    "sign:firefox": "pnpm zip:firefox && node --env-file-if-exists=.env scripts/sign-firefox.ts",
     "release:assets": "node scripts/release-assets.ts",
     "test:golden": "node scripts/fetch-models.ts --golden && vitest run --config vitest.golden.config.ts"
   },
