@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-13
+
 ### Fixed
 
 - Products photographed on a white background no longer keep a white patch where their shadow was: the soft shadow under the subject now becomes transparent.
@@ -32,7 +34,8 @@ All notable changes to this project are documented here. The format is based on 
 - A toolbar popup: acceleration status and how to enable WebGPU, **Force CPU**, and **Ask where to save**.
 - Firefox: signed builds update automatically from GitHub Releases.
 
-[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/auuruum/copy-without-background/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/auuruum/copy-without-background/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/auuruum/copy-without-background/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/auuruum/copy-without-background/releases/tag/v0.1.0
