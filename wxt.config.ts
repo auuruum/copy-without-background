@@ -34,8 +34,6 @@ export default defineConfig({
               data_collection_permissions: { required: ['none'] },
               // No update_url: the add-on is listed on AMO, which serves the updates (and rejects the key).
             },
-            // data_collection_permissions needs Firefox for Android 142+; silences web-ext lint.
-            gecko_android: { strict_min_version: '142.0' },
           },
         }
       : {

@@ -49,6 +49,8 @@ function authorization(): string {
 interface AmoVersion {
   channel: string;
   file?: { status: string };
+  /** The sources zip's download URL, or null when none is attached. */
+  source: string | null;
 }
 
 /** This version on AMO, or undefined when it was never uploaded. Retries network and 5xx errors. */
@@ -62,14 +64,36 @@ async function amoVersion(): Promise<AmoVersion | undefined> {
       status = response.status;
       body = await response.text();
     } catch (error) {
+      // No response, or the body stopped halfway: retry either way.
       if (attempt === 5) throw error;
+      console.warn(`AMO lookup failed (${String((error as Error).cause ?? error)}), retrying...`);
+      await sleep(attempt * 5000);
+      continue;
     }
     if (status === 404) return undefined;
-    if (status !== undefined && status >= 200 && status < 300) return JSON.parse(body) as AmoVersion;
-    if (status !== undefined && status < 500) throw new Error(`AMO version lookup: HTTP ${status}`);
-    if (attempt === 5) throw new Error(`AMO version lookup: HTTP ${status}`);
-    console.warn(`AMO lookup failed (${status ?? 'network error'}), retrying...`);
+    if (status >= 200 && status < 300) return JSON.parse(body) as AmoVersion;
+    if (status < 500 || attempt === 5) throw new Error(`AMO version lookup: HTTP ${status}`);
+    console.warn(`AMO lookup failed (HTTP ${status}), retrying...`);
     await sleep(attempt * 5000);
+  }
+}
+
+/**
+ * Throws unless the version on AMO is one this release can stand behind: listed, not disabled,
+ * and with the sources zip attached for the reviewers.
+ */
+function checkSubmitted(v: AmoVersion): void {
+  const developerHub = `https://addons.mozilla.org/developers/addon/${addonId}/versions`;
+  if (v.channel !== 'listed') {
+    throw new Error(
+      `${version} is on AMO as ${v.channel}, and AMO takes each version only once. Bump the version.`,
+    );
+  }
+  if (v.file?.status === 'disabled') throw new Error(`AMO disabled ${version}: see ${developerHub}.`);
+  if (!v.source) {
+    throw new Error(
+      `${version} is on AMO without the sources zip: attach ${sources} in ${developerHub}, then rerun.`,
+    );
   }
 }
 
@@ -108,23 +132,22 @@ function webExtSign(): boolean {
 
 mkdirSync(ARTIFACTS, { recursive: true });
 try {
-  const existing = await amoVersion();
-  if (existing) {
-    console.log(
-      `${version} is already on AMO (${existing.channel}, ${existing.file?.status}): nothing to upload.`,
-    );
-  } else if (!webExtSign()) {
-    const uploaded = await amoVersion();
-    if (!uploaded) {
-      console.error(`web-ext sign failed before ${version} reached AMO.`);
-      process.exit(1);
-    }
-    console.warn(
-      `web-ext sign failed after uploading ${version}. Check in the Developer Hub that the sources zip is attached.`,
-    );
+  let submitted = await amoVersion();
+  if (submitted) {
+    console.log(`${version} is already on AMO: checking it instead of uploading.`);
+  } else {
+    const ok = webExtSign();
+    submitted = await amoVersion();
+    if (!submitted) throw new Error(`web-ext sign failed before ${version} reached AMO.`);
+    if (!ok) console.warn(`web-ext sign failed after uploading ${version}: checking the upload.`);
   }
+  // A rerun can't tell whether the version on AMO came from this build (AMO keeps no hash of the
+  // unsigned upload), so releasing the same version from two places is on the release owner.
+  checkSubmitted(submitted);
 } catch (error) {
   console.error((error as Error).message);
   process.exit(1);
 }
-console.log(`Submitted ${version} to AMO: https://addons.mozilla.org/developers/addon/${addonId}/versions`);
+console.log(
+  `Submitted ${version} to AMO for review: https://addons.mozilla.org/developers/addon/${addonId}/versions`,
+);
