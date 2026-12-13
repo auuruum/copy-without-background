@@ -1,12 +1,10 @@
-// Writes the GitHub Release body (artifacts/release-notes.md) and, when a signed .xpi exists,
-// the Firefox update manifest (artifacts/updates.json) that `update_url` points at.
+// Writes the GitHub Release body (artifacts/release-notes.md).
 //   node scripts/release-assets.ts
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const REPO = 'https://github.com/auuruum/copy-without-background';
-const ID = 'copy-without-background@auuruum.github.io';
-const MIN_FIREFOX = '140.0';
+const AMO = 'https://addons.mozilla.org/firefox/addon/copy-without-background/';
+const MIN_FIREFOX = '140';
 
 const { name, version } = JSON.parse(readFileSync('package.json', 'utf8')) as {
   name: string;
@@ -14,9 +12,7 @@ const { name, version } = JSON.parse(readFileSync('package.json', 'utf8')) as {
 };
 const tag = `v${version}`;
 const download = `${REPO}/releases/download/${tag}`;
-const xpi = `${name}-${version}.xpi`;
 const chromeZip = `${name}-${version}-chrome.zip`;
-const hasXpi = existsSync(`artifacts/${xpi}`);
 
 /** The `## [version]` section of CHANGELOG.md, without its heading. */
 function changelogSection(): string {
@@ -31,15 +27,7 @@ function changelogSection(): string {
     .trim();
 }
 
-const firefox = hasXpi
-  ? `1. Open this page in Firefox ${MIN_FIREFOX.split('.')[0]} or newer and click **[${xpi}](${download}/${xpi})**.
-2. Firefox asks whether to add **Copy Without Background**: click **Add**.
-
-Firefox installs updates on its own.`
-  : `The signed \`.xpi\` for this version isn't available yet. To try it now, install it temporarily (it's removed when Firefox restarts):
-
-1. Download **${name}-${version}-firefox.zip** below.
-2. Open \`about:debugging#/runtime/this-firefox\` → **Load Temporary Add-on…** → pick the zip.`;
+const firefox = `Install it from **[Firefox Add-ons](${AMO})** (Firefox ${MIN_FIREFOX} or newer). Firefox installs updates on its own. A new version shows up there once Mozilla has reviewed it.`;
 
 const notes = `Right-click any image on a web page to **copy** or **download** it with the background removed. Everything runs on your device: no uploads, no account, no tracking.
 
@@ -78,33 +66,11 @@ ${changelogSection()}
 
 | File | What it is |
 | --- | --- |
-${hasXpi ? `| \`${xpi}\` | Firefox, signed by Mozilla: click to install |\n` : ''}| \`${chromeZip}\` | Chrome and other Chromium browsers: unzip and Load unpacked |
+| \`${chromeZip}\` | Chrome and other Chromium browsers: unzip and Load unpacked |
 | \`${name}-${version}-firefox.zip\` | Firefox, unsigned (temporary install / reviewers) |
 | \`${name}-${version}-sources.zip\` | Source code used to build this release |
-${hasXpi ? '| `updates.json` | Firefox update manifest (used automatically) |\n' : ''}`;
+`;
 
 mkdirSync('artifacts', { recursive: true });
 writeFileSync('artifacts/release-notes.md', notes);
 console.log('Wrote artifacts/release-notes.md');
-
-if (hasXpi) {
-  const hash = createHash('sha256')
-    .update(readFileSync(`artifacts/${xpi}`))
-    .digest('hex');
-  const updates = {
-    addons: {
-      [ID]: {
-        updates: [
-          {
-            version,
-            update_link: `${download}/${xpi}`,
-            update_hash: `sha256:${hash}`,
-            applications: { gecko: { strict_min_version: MIN_FIREFOX } },
-          },
-        ],
-      },
-    },
-  };
-  writeFileSync('artifacts/updates.json', `${JSON.stringify(updates, null, 2)}\n`);
-  console.log('Wrote artifacts/updates.json');
-}

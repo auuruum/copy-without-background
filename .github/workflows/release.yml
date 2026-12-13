@@ -32,18 +32,10 @@ jobs:
       - run: pnpm zip
       - run: pnpm zip:firefox
       - run: node scripts/check-size.ts .output/firefox-mv3 .output/chrome-mv3
-      - name: Sign for Firefox (unlisted)
-        # Skipped (no .xpi or updates.json in the release) when the AMO secrets aren't set.
+      - name: Submit to Firefox Add-ons (listed)
+        # Skipped when the AMO secrets aren't set.
         if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
         run: node scripts/sign-firefox.ts
-      # AMO signs a version only once: keep the .xpi even if a later step fails.
-      - name: Keep the signed .xpi
-        if: always() && hashFiles('artifacts/*.xpi') != ''
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: signed-xpi
-          path: artifacts/*.xpi
       - run: node scripts/release-assets.ts
       - name: Publish the GitHub Release
         env:
@@ -55,5 +47,4 @@ jobs:
             --notes-file artifacts/release-notes.md \
             .output/copy-without-background-$v-chrome.zip \
             .output/copy-without-background-$v-firefox.zip \
-            .output/copy-without-background-$v-sources.zip \
-            $(ls artifacts/*.xpi artifacts/updates.json 2>/dev/null)
+            .output/copy-without-background-$v-sources.zip

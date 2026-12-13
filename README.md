@@ -9,22 +9,17 @@ Right-click any image on a web page to **copy** or **download** it with the back
 
 ## Install
 
-Download the files from the [latest release](https://github.com/auuruum/copy-without-background/releases/latest).
-
 ### Firefox (140 or newer)
 
-1. Open the release page in Firefox and click `copy-without-background-<version>.xpi`.
-2. Click **Add** when Firefox asks.
+Install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/copy-without-background/). Firefox installs updates on its own.
 
-The `.xpi` is signed by Mozilla, and Firefox installs updates on its own.
-
-**Without the signed file** (testing, or a build of your own): open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → pick `copy-without-background-<version>-firefox.zip` or `.output/firefox-mv3/manifest.json`. A temporary add-on is removed when Firefox restarts.
+**A build of your own** (or testing): open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → pick `copy-without-background-<version>-firefox.zip` or `.output/firefox-mv3/manifest.json`. A temporary add-on is removed when Firefox restarts.
 
 ### Chrome, Helium, Brave, Edge and other Chromium browsers
 
 The extension isn't in the Chrome Web Store yet, so it's loaded as an unpacked folder:
 
-1. Download `copy-without-background-<version>-chrome.zip` and unzip it into a folder you'll keep. The browser loads the extension from there.
+1. Download `copy-without-background-<version>-chrome.zip` from the [latest release](https://github.com/auuruum/copy-without-background/releases/latest) and unzip it into a folder you'll keep. The browser loads the extension from there.
 2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the unzipped folder (the one that contains `manifest.json`). For a build of your own, select `.output/chrome-mv3`.
@@ -131,9 +126,9 @@ Golden test: `pnpm test:golden`. It also fetches the fp32 model. It compares the
 ## Releasing
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z]` heading and set `version` in `package.json`.
-2. Tag `vx.y.z` and push the tag. The release workflow builds the Chromium, Firefox and sources zips, signs the Firefox build on AMO (unlisted) when the `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` repository secrets are set, writes `updates.json`, and publishes the GitHub Release.
+2. Tag `vx.y.z` and push the tag. The release workflow builds the Chromium, Firefox and sources zips, submits the Firefox build to AMO as a listed version (with the sources zip, the reviewer notes and the listing from `store/amo-listing.json`) when the `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` repository secrets are set, and publishes the GitHub Release. Mozilla reviews the version and publishes it on AMO, usually within a few days.
 
-Locally, `pnpm sign:firefox` signs with the credentials in `.env` (see `.env.example`) and writes `artifacts/copy-without-background-<version>.xpi`.
+Locally, `pnpm sign:firefox` does the AMO submission with the credentials in `.env` (see `.env.example`).
 
 ## License
 

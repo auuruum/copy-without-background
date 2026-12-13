@@ -4,7 +4,6 @@ import { defineConfig } from 'wxt';
 const ORT_DIST = 'node_modules/onnxruntime-web/dist';
 // Only the files the inference worker loads: the JSEP bundle (WebGPU + WASM) and its binary.
 const ORT_FILES = ['ort.bundle.min.mjs', 'ort-wasm-simd-threaded.jsep.wasm'];
-const REPO = 'https://github.com/auuruum/copy-without-background';
 
 export default defineConfig({
   srcDir: 'src',
@@ -33,9 +32,7 @@ export default defineConfig({
               id: 'copy-without-background@auuruum.github.io',
               strict_min_version: '140.0',
               data_collection_permissions: { required: ['none'] },
-              // Self-distributed .xpi: Firefox checks the latest GitHub Release for updates.
-              // AMO rejects this key on listed versions; drop it when publishing there.
-              update_url: `${REPO}/releases/latest/download/updates.json`,
+              // No update_url: the add-on is listed on AMO, which serves the updates (and rejects the key).
             },
             // data_collection_permissions needs Firefox for Android 142+; silences web-ext lint.
             gecko_android: { strict_min_version: '142.0' },

@@ -19,7 +19,7 @@
     "zip": "node scripts/fetch-models.ts && wxt zip",
     "zip:firefox": "node scripts/fetch-models.ts && wxt zip -b firefox",
     "lint": "oxlint --deny-warnings && prettier --check .",
-    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3 --self-hosted",
+    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3",
     "format": "prettier --write .",
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "vitest run",

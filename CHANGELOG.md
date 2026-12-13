@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Changed
+
+- Firefox: the add-on is now on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/copy-without-background/) and updates from there. Installs of 0.1.x from GitHub don't update on their own anymore: install it from Firefox Add-ons once, and your settings are kept.
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed
