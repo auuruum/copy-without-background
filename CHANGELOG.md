@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-13
+
 ### Changed
 
 - Firefox: the add-on is now on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/copy-without-background/) and updates from there. Installs of 0.1.x from GitHub don't update on their own anymore: install it from Firefox Add-ons once, and your settings are kept.
@@ -26,6 +28,7 @@ All notable changes to this project are documented here. The format is based on 
 - A toolbar popup: acceleration status and how to enable WebGPU, **Force CPU**, and **Ask where to save**.
 - Firefox: signed builds update automatically from GitHub Releases.
 
-[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/auuruum/copy-without-background/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/auuruum/copy-without-background/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/auuruum/copy-without-background/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/auuruum/copy-without-background/releases/tag/v0.1.0
