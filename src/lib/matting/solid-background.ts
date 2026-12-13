@@ -39,12 +39,12 @@ export function detectSolidBackground(
  * but the subject's outline clearly separates them.
  *
  * Flood-fills the outside from the image border, through background-colored pixels and pixels
- * the model rejected (so a soft shadow under a product stays outside); whatever it can't reach is
- * enclosed by the subject. Enclosed pixels that aren't background-colored become opaque, in components the model
- * already marked (partly) as foreground. Enclosed background-colored areas (the hole of an "O")
- * a thin band along the outside edge, and pixels that aren't fully opaque in the source keep the
- * model's alpha. Updates `mask` in place and
- * returns whether the image had a solid background.
+ * the model rejected, so a soft shadow under a product stays outside. Whatever the fill can't
+ * reach is enclosed by the subject. Enclosed pixels that aren't background-colored become opaque,
+ * in components the model already marked (partly) as foreground. Enclosed background-colored
+ * areas (the hole of an "O"), a thin band along the outside edge, and pixels that aren't fully
+ * opaque in the source keep the model's alpha. Updates `mask` in place and returns whether the
+ * image had a solid background.
  */
 export function fillEnclosedForeground(
   rgba: Uint8Array | Uint8ClampedArray,
