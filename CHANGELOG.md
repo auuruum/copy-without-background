@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Fixed
+
+- Products photographed on a white background no longer keep a white patch where their shadow was: the soft shadow under the subject now becomes transparent.
+
 ## [0.1.2] - 2026-12-13
 
 ### Changed
