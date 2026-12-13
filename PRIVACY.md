@@ -14,7 +14,7 @@ Copy Without Background removes image backgrounds **entirely on your device**. I
 
 - No analytics, telemetry, crash reporting or tracking.
 - No accounts, no ads, and no remote code.
-- No network requests except fetching the image you clicked, and, in Firefox builds installed from GitHub, the browser's periodic update check: Firefox downloads `updates.json` from this project's latest GitHub Release. That request is made by Firefox itself and carries no data about you or your images, though GitHub sees it like any web request.
+- No network requests except fetching the image you clicked. Update checks are made by the browser itself, against its add-on store, and carry no data about your images. Firefox installs of 0.1.0 and 0.1.1 from GitHub instead check this project's latest GitHub Release for `updates.json`, which GitHub sees like any web request.
 
 ## What is stored on your device
 

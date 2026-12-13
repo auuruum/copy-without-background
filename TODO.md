@@ -8,7 +8,7 @@
 - Site-specific full-resolution resolving (e.g. Google Images preview → original)
 - Drop/paste-an-image area in the popup
 - Translations: Lithuanian (`lt`) and Russian (`ru`)
-- Publishing to the Chrome Web Store and Firefox Add-ons (listings, screenshots, privacy policy URL). Owner decision 2026-12-12: v0.1.0 ships through GitHub Releases only. For an AMO **listed** version, drop `update_url` from the manifest (AMO rejects it there), and the signed `.xpi` on GitHub then can't share a version number with it. For the Chrome Web Store: a developer account ($5), a 1280×800 screenshot set, a justification for `<all_urls>`, and optionally upload automation through the CWS API.
+- Publishing to the Chrome Web Store (Firefox Add-ons: done, see DECISIONS "AMO listed"). For the Chrome Web Store: a developer account ($5), a 1280×800 screenshot set, a justification for `<all_urls>`, and optionally upload automation through the CWS API.
 - A demo GIF for the README and the release page
 - Moving edge cleanup to WebGPU, if profiling shows it matters
 

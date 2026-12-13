@@ -14,6 +14,8 @@ Third-party code in the package, unmodified: `ort/ort.bundle.min.mjs` and `ort/o
 
 Expected `web-ext lint` warnings (0 errors):
 
+- KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION: `data_collection_permissions` needs Firefox for Android 142. The add-on is desktop-only (Firefox for Android has no `menus` API), so this doesn't apply.
+
 - UNSAFE_VAR_ASSIGNMENT ×2: computed `import()`. One is ours, loading the packaged `ort/ort.bundle.min.mjs` by extension URL; the other is inside ORT, loading its own packaged files.
 - DANGEROUS_EVAL ×1: a `new Function` in ORT's Emscripten glue. The CSP has no 'unsafe-eval' (only 'wasm-unsafe-eval' to compile the packaged WebAssembly), so that path can't run.
 
