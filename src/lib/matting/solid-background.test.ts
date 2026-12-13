@@ -88,6 +88,26 @@ describe('fillEnclosedForeground', () => {
     expect(mask).toEqual(before);
   });
 
+  it('keeps a soft shadow transparent when it touches both the subject and the background', () => {
+    // A product photo: a dark square subject on white, with a pale gray shadow below it that
+    // differs from the background by more than the tolerance. The model drops the shadow.
+    const [w, h] = [24, 24];
+    const data = new Uint8Array(w * h * 4);
+    const mask = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const subject = x >= 4 && x <= 19 && y >= 2 && y <= 11;
+        const shadow = x >= 4 && x <= 19 && y >= 12 && y <= 20;
+        const c = subject ? [180, 20, 20] : shadow ? [225, 225, 225] : [255, 255, 255];
+        data.set([...c, 255], (y * w + x) * 4);
+        if (subject) mask[y * w + x] = 1;
+      }
+    }
+    expect(fillEnclosedForeground(data, mask, w, h)).toBe(true);
+    expect(mask[15 * w + 12]).toBe(0);
+    expect(mask[6 * w + 12]).toBe(1);
+  });
+
   it('ignores enclosed components the model rejected entirely', () => {
     const [w, h] = [24, 24];
     const mask = new Float32Array(w * h);

@@ -38,8 +38,9 @@ export function detectSolidBackground(
  * part of a cartoon on an off-white background, where the model can't tell the two whites apart
  * but the subject's outline clearly separates them.
  *
- * Flood-fills the background from the image border; whatever it can't reach is enclosed by the
- * subject. Enclosed pixels that aren't background-colored become opaque, in components the model
+ * Flood-fills the outside from the image border, through background-colored pixels and pixels
+ * the model rejected (so a soft shadow under a product stays outside); whatever it can't reach is
+ * enclosed by the subject. Enclosed pixels that aren't background-colored become opaque, in components the model
  * already marked (partly) as foreground. Enclosed background-colored areas (the hole of an "O")
  * a thin band along the outside edge, and pixels that aren't fully opaque in the source keep the
  * model's alpha. Updates `mask` in place and
@@ -57,12 +58,14 @@ export function fillEnclosedForeground(
   const isBg = new Uint8Array(n);
   for (let i = 0; i < n; i++) isBg[i] = deviation(rgba, i, bg.color) <= bg.tolerance ? 1 : 0;
 
-  // 1. Flood fill the outside background from the border (4-connected).
+  // 1. Flood fill the outside from the border (4-connected), through the background color and
+  // through whatever the model rejected: a shadow or reflection attached to the subject differs
+  // from the background color but is still outside it.
   const outside = new Uint8Array(n);
   const stack = new Int32Array(n);
   let top = 0;
   const push = (i: number) => {
-    if (isBg[i] && !outside[i]) {
+    if ((isBg[i] || mask[i]! < 0.5) && !outside[i]) {
       outside[i] = 1;
       stack[top++] = i;
     }
