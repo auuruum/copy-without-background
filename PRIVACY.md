@@ -1,12 +1,14 @@
 # Privacy policy
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-23_
 
-Copy Without Background removes image backgrounds **entirely on your device**. It doesn't collect, store or send any personal data.
+Copy Without Background removes image backgrounds **entirely on your device**. It doesn't collect or store any personal data, and sends none to us. The only thing it requests from the web is the image you clicked, from the site that serves it (see below for what that request can include).
 
 ## What happens to your images
 
 - When you choose **Copy without background** or **Download without background**, the extension downloads that one image from the site that serves it. If the page offers several sizes of it (`srcset`), it picks the largest one, which may be a different URL from the one on screen.
+- To find that image, the extension reads the image's address and the other sizes the page lists for it, only in the tab where you used the menu.
+- The download is an ordinary web request, like the one the page itself makes. The site that serves the image can receive your cookies for that site (some images only load when you're signed in), your IP address and, in some cases, the address of the page you're on. The extension doesn't read or store the cookies.
 - The image is processed in your browser by an AI model that ships inside the extension. **Images are never uploaded** to us or to anyone else.
 - The result goes to your clipboard or your downloads folder, and is then removed from the extension's memory. If copying fails (Chromium needs the tab to be focused), the result stays in memory for up to 10 minutes so you can click **Click to copy** or **Download instead**, then it's discarded.
 
