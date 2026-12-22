@@ -7,7 +7,7 @@ What goes into each field of the [developer dashboard](https://chrome.google.com
 **Description**
 
 ```text
-Right-click any image on a web page → Remove background → Copy without background or Download without background. You get a full-resolution PNG with a transparent background, on your clipboard or in your downloads folder.
+Right-click any image on a web page → Remove background → Copy without background or Download without background. You get a full-resolution PNG with a transparent background, on your clipboard or in your downloads folder. Vector (SVG) images aren't supported.
 
 PRIVATE BY DESIGN
 The AI model (ISNet) ships inside the extension and runs in your browser. Images are never uploaded. No account, no watermark, no analytics, no remote code.
@@ -24,7 +24,7 @@ FEATURES
 • Settings: Force CPU, Ask where to save
 
 WHY IT NEEDS ACCESS TO ALL WEBSITES
-To fetch the image you clicked from whatever site or CDN serves it. The extension does nothing on a page until you use its menu item.
+To fetch the image you clicked from whatever site or CDN serves it. The extension does nothing in a tab until you use its menu item there.
 
 Open source (MIT): https://github.com/auuruum/copy-without-background
 ```
@@ -67,7 +67,7 @@ After the user picks the menu item, gives access to that tab so the extension ca
 **scripting**
 
 ```text
-After the user picks the menu item, injects packaged functions into that tab to find the clicked image and its largest available version, read the image from the page if a direct fetch fails, and show the progress toast. Nothing is injected into pages where the user hasn't used the extension.
+After the user picks the menu item, injects packaged functions into that tab to find the clicked image and its largest available version, read the image from the page if a direct fetch fails, and show the progress toast. If the user navigates in that tab while a job is still shown, the toast is shown again on the new page. Nothing is injected into other tabs.
 ```
 
 **downloads**

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-23_
 
-Copy Without Background removes image backgrounds **entirely on your device**. It doesn't collect, store or send any personal data.
+Copy Without Background removes image backgrounds **entirely on your device**. It doesn't collect or store any personal data, and sends none to us. The only thing it requests from the web is the image you clicked, from the site that serves it (see below for what that request can include).
 
 ## What happens to your images
 
