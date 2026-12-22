@@ -96,7 +96,7 @@ The user can right-click an image on any website, and the image file is often se
 
 **Remote code:** No, I am not using remote code. The model, ONNX Runtime and its WebAssembly are all in the package.
 
-**Data usage:** tick **Website content** only. The extension reads the image the user clicked, and Google requires disclosing that [even when processing is local](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Then tick all three certifications.
+**Data usage:** tick **Website content** (the extension reads the image the user clicked) and **Web history** (it reads and requests that image's address; it keeps no history). Google's [user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) counts the URLs of resources a user interacts with as web browsing activity, and requires disclosure even when processing is local. Then tick all three certifications.
 
 **Privacy policy URL:** https://github.com/auuruum/copy-without-background/blob/main/PRIVACY.md
 
