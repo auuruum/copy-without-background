@@ -24,7 +24,7 @@ Headless and headed `web-ext run` probes driving `cwbDebug` (see `docs/HANDOFF.m
   - **Download:** `hotlink-no-bg.png`, then `hotlink-no-bg(1).png`. Firefox uniquifies without a space.
   - **Copy:** `clipboard.setImageData`. `wl-paste -l` offers `image/png`, a 640×480 RGBA image with alpha 255 on the subject and 0 in the corner. Transparency survives in the system clipboard.
 
-- **2026-12-12, benchmarks (M9):** WebDriver BiDi run of the built extension (see DECISIONS M9). WebGPU: load 0.4–0.6 s, inference 0.22–0.25 s. Force CPU: wasm ×1, 7.8 s. Numbers are in the README.
+- **2026-12-12, benchmarks (M9):** WebDriver BiDi run of the built extension (see DECISIONS M9). WebGPU: load 0.4–0.6 s, inference 0.22–0.25 s. Force CPU: wasm ×1, 7.8 s. Numbers are in [DEVELOPMENT.md](DEVELOPMENT.md#performance).
 
 ## Manual checklist (owner, Firefox 161 + Helium)
 
