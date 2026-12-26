@@ -31,7 +31,7 @@ Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** an
 
 Right-click an image and choose **Remove background** → **Copy without background** or **Download without background**. The result is a PNG with a transparent background.
 
-A notification on the page shows progress. Open the toolbar popup to check whether the extension is using your GPU or to change settings.
+An on-page notification shows progress. On restricted pages, check the extension’s toolbar badge for status. Open the toolbar popup to check whether the extension is using your GPU or to change settings.
 
 <p>
   <img src="docs/screenshots/toast-light.png" alt="The progress toast in a web page" width="400">
