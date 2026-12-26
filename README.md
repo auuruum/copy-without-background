@@ -2,22 +2,17 @@
 
 Right-click any image on a web page to **copy** or **download** it with the background removed. Everything runs on your device: images are never uploaded, and there's no account, watermark or telemetry.
 
-<p>
-  <img src="docs/screenshots/toast-light.png" alt="The progress toast in a web page" width="400">
-  <img src="docs/screenshots/popup-light.png" alt="The settings popup" width="300">
-</p>
-
 ## Install
 
-### Firefox (140 or newer)
+- **[Chrome Web Store](https://chromewebstore.google.com/detail/copy-without-background/dolfdhdhbegiiogfpibkbbfoejimkocf)** for Chrome, Brave, Edge, Helium and other compatible Chromium browsers
+- **[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/copy-without-background/)** for Firefox 140 or newer
 
-Install it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/copy-without-background/). Firefox installs updates on its own.
+Both stores provide automatic updates. If you previously loaded the extension unpacked, disable that copy before installing from the Chrome Web Store to avoid duplicate menu items.
 
-**A build of your own** (or testing): open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → pick `copy-without-background-<version>-firefox.zip` or `.output/firefox-mv3/manifest.json`. A temporary add-on is removed when Firefox restarts.
+<details>
+<summary>Manual installation and local builds</summary>
 
-### Chrome, Helium, Brave, Edge and other Chromium browsers
-
-The extension isn't in the Chrome Web Store yet, so it's loaded as an unpacked folder:
+**Chromium**
 
 1. Download `copy-without-background-<version>-chrome.zip` from the [latest release](https://github.com/auuruum/copy-without-background/releases/latest) and unzip it into a folder you'll keep. The browser loads the extension from there.
 2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).
@@ -26,9 +21,22 @@ The extension isn't in the Chrome Web Store yet, so it's loaded as an unpacked f
 
 To update, unzip the new version into the same folder and click ↻ (reload) on the extension's card.
 
-### Use it
+**Firefox**
 
-Right-click an image → **Remove background** → **Copy without background** or **Download without background**. A small toast in the page shows progress. The toolbar popup shows whether the GPU is used, and has the settings.
+Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** and select `copy-without-background-<version>-firefox.zip` or `.output/firefox-mv3/manifest.json`. Firefox removes temporary add-ons when it restarts.
+
+</details>
+
+## How to use
+
+Right-click an image and choose **Remove background** → **Copy without background** or **Download without background**. The result is a PNG with a transparent background.
+
+A notification on the page shows progress. Open the toolbar popup to check whether the extension is using your GPU or to change settings.
+
+<p>
+  <img src="docs/screenshots/toast-light.png" alt="The progress toast in a web page" width="400">
+  <img src="docs/screenshots/popup-light.png" alt="The settings popup" width="300">
+</p>
 
 ### GPU acceleration (WebGPU)
 
